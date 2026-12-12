@@ -1,0 +1,189 @@
+<app-page-header [backBtn]="true" [titre]="'Suivi scolaire'" [logo]="'assets/img/eschool_logo.png'"></app-page-header>
+
+<main class="suivi-page">
+  <header class="suivi-heading">
+    <div>
+      <h1>Suivi scolaire</h1>
+      <p>Évaluations, appels et bulletins de la classe.</p>
+    </div>
+  </header>
+
+  @if (errorMessage) {
+    <div class="feedback feedback--error" role="alert"><i class="bi bi-exclamation-circle"></i>{{ errorMessage }}</div>
+  }
+  @if (successMessage) {
+    <div class="feedback feedback--success" role="status"><i class="bi bi-check-circle"></i>{{ successMessage }}</div>
+  }
+
+  <nav class="suivi-tabs" aria-label="Suivi pédagogique">
+    <button type="button" [class.active]="tab === 'notes'" (click)="selectTab('notes')"><i class="bi bi-journal-check"></i>Évaluations et notes</button>
+    <button type="button" [class.active]="tab === 'appels'" (click)="selectTab('appels')"><i class="bi bi-person-check"></i>Appel</button>
+    @if (canGenerateBulletins || canValidateBulletins || permissions.has('bulletin.consulter')) {
+      <button type="button" [class.active]="tab === 'bulletins'" (click)="selectTab('bulletins')"><i class="bi bi-file-earmark-medical"></i>Bulletins</button>
+    }
+  </nav>
+
+  <section class="filter-card">
+    <label>
+      Année scolaire
+      <select [(ngModel)]="selectedYearId" name="year" (ngModelChange)="onYearChange()">
+        @for (year of references.annees_scolaires; track year.id) { <option [value]="year.id">{{ year.libelle }}</option> }
+      </select>
+    </label>
+    <label>
+      Classe
+      <select [(ngModel)]="selectedClassId" name="class" (ngModelChange)="onClassChange()">
+        @for (item of classes; track item.id) { <option [value]="item.id">{{ item.nom }}</option> }
+      </select>
+    </label>
+  </section>
+
+  @if (tab === 'notes') {
+    <section class="content-grid">
+      <form class="suivi-card" (ngSubmit)="createEvaluation()">
+        <div class="card-title"><i class="bi bi-journal-plus"></i><div><h2>Nouvelle évaluation</h2><p>Définissez la matière, la période et le barème.</p></div></div>
+        <label>Matière
+          <select [(ngModel)]="selectedSubjectId" name="subject" required>
+            @for (subject of subjects; track subject.id) { <option [value]="subject.id">{{ subject.libelle }} (coef. {{ subject.coefficient }})</option> }
+          </select>
+        </label>
+        <label>Intitulé<input name="label" [(ngModel)]="evaluationForm.libelle" maxlength="160" required></label>
+        <div class="form-row">
+          <label>Type
+            <select name="type" [(ngModel)]="evaluationForm.type">
+              <option>Devoir</option><option>Interrogation</option><option>Examen</option><option>Composition</option><option>Oral</option><option>Travail pratique</option>
+            </select>
+          </label>
+          <label>Période<input name="period" [(ngModel)]="evaluationForm.periode" placeholder="Trimestre 1" maxlength="80" required></label>
+        </div>
+        <div class="form-row">
+          <label>Date<input type="date" name="evaluationDate" [(ngModel)]="evaluationForm.date_evaluation" required></label>
+          <label>Barème<input type="number" name="scale" [(ngModel)]="evaluationForm.bareme" min="0.01" step="0.01" required></label>
+          <label>Coefficient<input type="number" name="coefficient" [(ngModel)]="evaluationForm.coefficient" min="0.01" step="0.01" required></label>
+        </div>
+        <button class="primary-button" type="submit" [disabled]="saving || !permissions.has('evaluation.management')"><i class="bi bi-plus-circle"></i>Créer l’évaluation</button>
+      </form>
+
+      <section class="suivi-card">
+        <div class="card-title"><i class="bi bi-card-checklist"></i><div><h2>Saisie des notes</h2><p>Une modification nécessite un motif, conservé dans l’historique.</p></div></div>
+        <label>Évaluation
+          <select [(ngModel)]="selectedEvaluationId" name="evaluation" (ngModelChange)="loadEvaluationRoster()">
+            @for (evaluation of evaluations; track evaluation.id) {
+              <option [value]="evaluation.id">{{ evaluation.libelle }} · {{ evaluation.matiere?.libelle }} · {{ evaluation.periode }}</option>
+            }
+          </select>
+        </label>
+        @if (students.length) {
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Élève</th><th>Note / {{ selectedEvaluation?.bareme }}</th><th>Observation</th><th>Motif de modification</th></tr></thead>
+              <tbody>
+                @for (student of students; track student.eleve_id) {
+                  <tr>
+                    <td><strong>{{ student.prenom }} {{ student.nom }}</strong><small>{{ student.matricule }}</small></td>
+                    <td>
+                      <input class="short-input" type="number" [(ngModel)]="student.valeur" [name]="'grade-' + student.eleve_id" min="0" [max]="selectedEvaluation?.bareme" step="0.01">
+                      @for (entry of student.historique; track $index) {
+                        <small class="grade-history">{{ entry.ancienne }} → {{ entry.nouvelle }} · {{ entry.motif }} ({{ entry.modificateur }} · {{ entry.date | date:'dd/MM/yyyy' }})</small>
+                      }
+                    </td>
+                    <td><input [(ngModel)]="student.observation" [name]="'observation-' + student.eleve_id" maxlength="1000"></td>
+                    <td><input [(ngModel)]="student.motif" [name]="'reason-' + student.eleve_id" placeholder="Requis si la note change"></td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+          <button class="primary-button" type="button" (click)="saveNotes()" [disabled]="saving"><i class="bi bi-save"></i>Enregistrer les notes</button>
+        } @else {
+          <div class="empty-state">{{ evaluations.length ? 'Sélectionnez une évaluation pour afficher la liste des élèves.' : 'Aucune évaluation disponible pour cette classe.' }}</div>
+        }
+      </section>
+    </section>
+  }
+
+  @if (tab === 'appels') {
+    <section class="suivi-card">
+      <div class="card-title"><i class="bi bi-person-check"></i><div><h2>Appel de classe</h2><p>Les présences sont enregistrées par cours et par date.</p></div></div>
+      <div class="form-row attendance-filters">
+        <label>Cours
+          <select [(ngModel)]="selectedScheduleId" name="schedule">
+            @for (schedule of schedules; track schedule.id) { <option [value]="schedule.id">{{ schedule.matiere }} · {{ schedule.heure_debut?.slice(0, 5) }}–{{ schedule.heure_fin?.slice(0, 5) }}</option> }
+          </select>
+        </label>
+        <label>Date<input type="date" [(ngModel)]="attendanceDate" name="attendanceDate"></label>
+        <button class="secondary-button" type="button" (click)="loadAttendanceRoster()"><i class="bi bi-arrow-repeat"></i>Charger la classe</button>
+      </div>
+      @if (students.length) {
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Élève</th><th>Statut</th><th>Minutes de retard</th><th>Motif</th></tr></thead>
+            <tbody>
+              @for (student of students; track student.eleve_id) {
+                <tr>
+                  <td><strong>{{ student.prenom }} {{ student.nom }}</strong><small>{{ student.matricule }}</small></td>
+                  <td>
+                    <select [(ngModel)]="student.statut" [name]="'status-' + student.eleve_id">
+                      <option value="present">Présent</option><option value="absent_justifie">Absent justifié</option><option value="absent_non_justifie">Absent non justifié</option><option value="retard">En retard</option>
+                    </select>
+                  </td>
+                  <td><input class="short-input" type="number" [(ngModel)]="student.minutes_retard" [name]="'late-' + student.eleve_id" min="1" [disabled]="student.statut !== 'retard'"></td>
+                  <td><input [(ngModel)]="student.motif" [name]="'reason-' + student.eleve_id" maxlength="1000"></td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        <button class="primary-button" type="button" (click)="saveAttendance()" [disabled]="saving"><i class="bi bi-save"></i>Enregistrer l’appel</button>
+      } @else {
+        <div class="empty-state">Choisissez un cours et une date, puis chargez la liste des élèves.</div>
+      }
+    </section>
+  }
+
+  @if (tab === 'bulletins') {
+    <section class="suivi-card">
+      <div class="card-title"><i class="bi bi-file-earmark-medical"></i><div><h2>Bulletins de la classe</h2><p>Les moyennes sont calculées sur 20 selon les coefficients des évaluations et des matières.</p></div></div>
+      @if (canGenerateBulletins) {
+        <div class="bulletin-generator">
+          <label>Période<input [(ngModel)]="period" name="bulletinPeriod" placeholder="Trimestre 1" maxlength="80"></label>
+          <label>Du<input type="date" [(ngModel)]="dateStart" name="dateStart"></label>
+          <label>Au<input type="date" [(ngModel)]="dateEnd" name="dateEnd"></label>
+          <button class="primary-button" type="button" (click)="generateBulletins()" [disabled]="saving"><i class="bi bi-calculator"></i>Générer les brouillons</button>
+        </div>
+      }
+      @if (bulletins.length) {
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Rang</th><th>Élève</th><th>Moyenne / 20</th><th>Décision</th><th>Statut</th><th>Action</th></tr></thead>
+            <tbody>
+              @for (bulletin of bulletins; track bulletin.id) {
+                <tr>
+                  <td>{{ bulletin.rang ?? '—' }}</td>
+                  <td><strong>{{ bulletin.eleve?.prenom }} {{ bulletin.eleve?.nom }}</strong><small>{{ bulletin.eleve?.matricule }}</small></td>
+                  <td>{{ bulletin.moyenne_generale ?? '—' }}</td>
+                  <td>
+                    <select [(ngModel)]="bulletin.decision" [name]="'decision-' + bulletin.id" [disabled]="bulletin.statut === 'valide'">
+                      <option [ngValue]="null">À définir</option><option value="admis">Admis</option><option value="redouble">Redouble</option><option value="passage_conditionnel">Passage conditionnel</option><option value="a_suivre">À suivre</option>
+                    </select>
+                  </td>
+                  <td><span class="status-pill" [class.status-pill--valid]="bulletin.statut === 'valide'">{{ bulletin.statut === 'valide' ? 'Validé' : 'Brouillon' }}</span></td>
+                  <td>
+                    @if (bulletin.statut !== 'valide') {
+                      <button class="small-button" type="button" (click)="saveDecision(bulletin, false)" [disabled]="saving || !bulletin.decision">Enregistrer</button>
+                      @if (canValidateBulletins) { <button class="small-button small-button--primary" type="button" (click)="saveDecision(bulletin, true)" [disabled]="saving || !bulletin.decision">Valider</button> }
+                    }
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      } @else {
+        <div class="empty-state">Aucun bulletin pour cette classe. Générez les brouillons après la saisie des notes.</div>
+      }
+    </section>
+  }
+
+  @if (loading) { <div class="loading-state"><i class="bi bi-arrow-repeat"></i>Chargement…</div> }
+</main>

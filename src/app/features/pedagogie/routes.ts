@@ -38,6 +38,11 @@ export const PEDAGOGIE_ROUTES: Routes = [
       {
         path: 'emploi-du-temps',
         loadComponent: () => import('./views/emploi-du-temps/emploi-du-temps.page').then(m => m.EmploiDuTempsPage)
+      },
+
+      {
+        path: 'suivi-scolaire',
+        loadComponent: () => import('./views/suivi-scolaire/suivi-scolaire.page').then(m => m.SuiviScolairePage)
       }
     ]
   }

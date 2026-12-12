@@ -167,10 +167,64 @@
       </div>
     }
     @if (tabSelected === 2) {
-      <div class="eleve-empty-state">
-        <i class="bi bi-mortarboard"></i>
-        <h5>Scolarité</h5>
-        <p>Les informations relatives au parcours scolaire de l'élève seront affichées ici.</p>
+      <div class="eleve-schooling">
+        <div class="eleve-schooling__heading">
+          <div>
+            <h5>Inscriptions scolaires</h5>
+            <p>Une inscription relie l’élève à une classe pour une année scolaire.</p>
+          </div>
+        </div>
+        @if (enrollmentError) { <div class="eleve-schooling__feedback eleve-schooling__feedback--error">{{ enrollmentError }}</div> }
+        @if (enrollmentSuccess) { <div class="eleve-schooling__feedback eleve-schooling__feedback--success">{{ enrollmentSuccess }}</div> }
+
+        @if (canCreateEnrollment) {
+          <form class="eleve-schooling__form" (ngSubmit)="saveEnrollment()">
+            <label>Classe
+              <select name="inscription_classe" [(ngModel)]="enrollmentForm.classe_id" required>
+                <option value="">Sélectionner une classe</option>
+                @for (classe of classes; track classe.id) {
+                  <option [value]="classe.id">{{ classe.nom }} — {{ classe.annee_scolaire?.libelle || classe.annee_scolaire_id }}</option>
+                }
+              </select>
+            </label>
+            <label>Date d’inscription<input type="date" name="date_inscription" [(ngModel)]="enrollmentForm.date_inscription" required></label>
+            <label>Statut
+              <select name="inscription_statut" [(ngModel)]="enrollmentForm.statut">
+                <option value="confirmee">Confirmée</option>
+                <option value="affectee">Affectée</option>
+              </select>
+            </label>
+            <button type="submit" [disabled]="isSavingEnrollment || !enrollmentForm.classe_id">
+              {{ isSavingEnrollment ? 'Enregistrement…' : 'Inscrire l’élève' }}
+            </button>
+          </form>
+        }
+
+        @if (inscriptions.length) {
+          <div class="eleve-schooling__list">
+            @for (inscription of inscriptions; track inscription.id) {
+              <article class="eleve-schooling__item">
+                <div>
+                  <strong>{{ inscription.annee_scolaire?.libelle }}</strong>
+                  <span>{{ inscription.classe?.nom }} · {{ inscription.classe?.cycle?.libelle || 'Cycle non précisé' }} · {{ inscription.classe?.serie?.libelle || 'Série non précisée' }}</span>
+                </div>
+                <span class="eleve-schooling__status">{{ inscription.statut }}</span>
+              </article>
+            }
+          </div>
+        } @else if (canViewEnrollments) {
+          <div class="eleve-empty-state">
+            <i class="bi bi-mortarboard"></i>
+            <h5>Aucune inscription enregistrée</h5>
+            <p>Associez l’élève à sa classe pour l’année scolaire afin de permettre l’application des tarifs correspondants.</p>
+          </div>
+        } @else {
+          <div class="eleve-empty-state">
+            <i class="bi bi-mortarboard"></i>
+            <h5>Scolarité</h5>
+            <p>Vous n’avez pas la permission de consulter les inscriptions de cet élève.</p>
+          </div>
+        }
       </div>
     }
 

@@ -31,6 +31,7 @@ export class ModalMatiereComponent {
     this.matiereForm = new FormGroup({
       libelle: new FormControl('', [Validators.required, Validators.maxLength(150)]),
       description: new FormControl(''),
+      coefficient: new FormControl(1, [Validators.required, Validators.min(0.01), Validators.max(100)]),
       actif: new FormControl(true)
     })
 
@@ -38,6 +39,7 @@ export class ModalMatiereComponent {
       this.matiereForm.patchValue({
         libelle: this.matiere.libelle ?? '',
         description: this.matiere.description ?? '',
+        coefficient: this.matiere.coefficient ?? 1,
         actif: this.matiere.actif ?? true,
       })
     }

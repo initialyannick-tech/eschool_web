@@ -100,6 +100,13 @@
               <input type="text" [value]="matiereForm.get('actif')?.value ? 'Active' : 'Inactive'" readonly/>
             </div>
           </div>
+          <div class="classe-field">
+            <label for="matiereCoefficient">Coefficient de la matière</label>
+            <div class="classe-input">
+              <i class="bi bi-calculator"></i>
+              <input id="matiereCoefficient" type="number" formControlName="coefficient" min="0.01" max="100" step="0.01"/>
+            </div>
+          </div>
         </div>
         <!-- INFORMATION PÉDAGOGIQUE -->
         <div class="classe-school-info">
