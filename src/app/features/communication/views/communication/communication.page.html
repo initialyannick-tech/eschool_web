@@ -238,24 +238,157 @@
       @if (!portalData) {
         <div class="empty-state"><span>Les informations de votre espace ne sont pas disponibles pour le moment.</span></div>
       } @else {
-        @if (portalData.profile) {
+        @if (portalData.type === 'parent' && portalData.profile) {
           <div class="portal-profile">
             <strong>{{ portalData.profile.prenom }} {{ portalData.profile.nom }}</strong>
             @if (portalData.profile.matricule) { <span>Matricule : {{ portalData.profile.matricule }}</span> }
             @if (portalData.profile.email) { <span>{{ portalData.profile.email }}</span> }
           </div>
         }
-        @if (portalData.children?.length) {
-          <h3>Mes enfants</h3>
-          <div class="children-grid">
-            @for (child of portalData.children; track child.id) {
-              <article class="child-card">
+        @if (portalStudents.length) {
+          <h3>{{ portalData.type === 'parent' ? 'Mes enfants' : 'Mon suivi scolaire' }}</h3>
+          @for (child of portalStudents; track child.id) {
+            <article class="portal-child">
+              <header class="portal-child__heading">
                 <i class="bi bi-backpack"></i>
-                <strong>{{ child.prenom }} {{ child.nom }}</strong>
-                <span>{{ child.matricule }}</span>
-              </article>
-            }
-          </div>
+                <div>
+                  <strong>{{ child.prenom }} {{ child.nom }}</strong>
+                  <span>Matricule : {{ child.matricule }}</span>
+                </div>
+              </header>
+
+              <section class="portal-child__summary">
+                @if (child.inscriptions?.length) {
+                  @for (inscription of child.inscriptions; track inscription.id; let first = $first) {
+                    @if (first) {
+                      <span><i class="bi bi-building"></i>{{ inscription.classe || 'Classe non renseignée' }}</span>
+                      <span><i class="bi bi-calendar3"></i>{{ inscription.annee_scolaire || 'Année scolaire' }}</span>
+                      <span class="status-text">{{ inscription.statut }}</span>
+                    }
+                  }
+                } @else {
+                  <span>Aucune inscription enregistrée.</span>
+                }
+              </section>
+
+              <details class="portal-section">
+                <summary><i class="bi bi-journal-check"></i>Notes récentes <span>{{ child.notes?.length || 0 }}</span></summary>
+                @if (child.notes?.length) {
+                  <div class="portal-table-wrap">
+                    <table class="portal-table">
+                      <thead><tr><th>Date</th><th>Matière</th><th>Évaluation</th><th>Note</th></tr></thead>
+                      <tbody>
+                        @for (note of child.notes; track note.id) {
+                          <tr>
+                            <td>{{ note.date | date:'dd/MM/yyyy' }}</td>
+                            <td>{{ note.matiere || '—' }}</td>
+                            <td>{{ note.evaluation }} <small>{{ note.periode }}</small></td>
+                            <td><strong>{{ note.valeur }} / {{ note.bareme }}</strong></td>
+                          </tr>
+                        }
+                      </tbody>
+                    </table>
+                  </div>
+                } @else {
+                  <p class="portal-empty">Aucune note n’est disponible pour le moment.</p>
+                }
+              </details>
+
+              <details class="portal-section">
+                <summary><i class="bi bi-person-check"></i>Absences et retards <span>{{ child.presences?.length || 0 }}</span></summary>
+                @if (child.presences?.length) {
+                  <div class="portal-table-wrap">
+                    <table class="portal-table">
+                      <thead><tr><th>Date</th><th>Matière</th><th>Statut</th><th>Détail</th></tr></thead>
+                      <tbody>
+                        @for (presence of child.presences; track presence.id) {
+                          <tr>
+                            <td>{{ presence.date | date:'dd/MM/yyyy' }}</td>
+                            <td>{{ presence.matiere || '—' }}</td>
+                            <td>{{ attendanceLabel(presence.statut) }}</td>
+                            <td>{{ presence.statut === 'retard' ? (presence.minutes_retard + ' min') : (presence.motif || '—') }}</td>
+                          </tr>
+                        }
+                      </tbody>
+                    </table>
+                  </div>
+                } @else {
+                  <p class="portal-empty">Aucune absence ou aucun retard enregistré.</p>
+                }
+              </details>
+
+              <details class="portal-section">
+                <summary><i class="bi bi-file-earmark-medical"></i>Bulletins validés <span>{{ child.bulletins?.length || 0 }}</span></summary>
+                @if (child.bulletins?.length) {
+                  @for (bulletin of child.bulletins; track bulletin.id) {
+                    <article class="portal-bulletin">
+                      <header>
+                        <strong>{{ bulletin.periode }} · {{ bulletin.annee_scolaire }}</strong>
+                        <span>{{ bulletin.moyenne_generale ?? '—' }} / 20 · Rang {{ bulletin.rang ?? '—' }}</span>
+                      </header>
+                      <small>{{ bulletin.classe }} · Décision : {{ bulletin.decision || '—' }}</small>
+                      @if (bulletin.donnees?.matieres?.length) {
+                        <div class="portal-table-wrap">
+                          <table class="portal-table">
+                            <thead><tr><th>Matière</th><th>Coefficient</th><th>Moyenne / 20</th></tr></thead>
+                            <tbody>
+                              @for (matiere of bulletin.donnees.matieres; track matiere.matiere_id) {
+                                <tr><td>{{ matiere.matiere }}</td><td>{{ matiere.coefficient }}</td><td>{{ matiere.moyenne }}</td></tr>
+                              }
+                            </tbody>
+                          </table>
+                        </div>
+                      }
+                      @if (bulletin.donnees?.assiduite) {
+                        <p class="portal-attendance-summary">
+                          Absences justifiées : {{ bulletin.donnees.assiduite.absences_justifiees }} ·
+                          non justifiées : {{ bulletin.donnees.assiduite.absences_non_justifiees }} ·
+                          retards : {{ bulletin.donnees.assiduite.retards }}
+                        </p>
+                      }
+                    </article>
+                  }
+                } @else {
+                  <p class="portal-empty">Aucun bulletin validé n’est encore disponible.</p>
+                }
+              </details>
+
+              <details class="portal-section">
+                <summary><i class="bi bi-cash-coin"></i>Factures et paiements <span>{{ child.factures?.length || 0 }}</span></summary>
+                @if (child.factures?.length) {
+                  @for (facture of child.factures; track facture.id) {
+                    <article class="portal-invoice">
+                      <header>
+                        <strong>{{ facture.numero || 'Facture' }} · {{ facture.annee_scolaire }}</strong>
+                        <span>{{ facture.statut }}</span>
+                      </header>
+                      <p>Total : {{ facture.montant_total | number }} FCFA · Payé : {{ facture.montant_paye | number }} FCFA · Reste : {{ facture.montant_restant | number }} FCFA</p>
+                      <small>Émise le {{ facture.date_facture | date:'dd/MM/yyyy' }} @if (facture.date_echeance) { · Échéance {{ facture.date_echeance | date:'dd/MM/yyyy' }} }</small>
+                      @if (facture.lignes?.length) {
+                        <ul>
+                          @for (ligne of facture.lignes; track $index) { <li>{{ ligne.libelle }} × {{ ligne.quantite }} — {{ ligne.montant | number }} FCFA</li> }
+                        </ul>
+                      }
+                      @if (facture.paiements?.length) {
+                        <div class="portal-table-wrap">
+                          <table class="portal-table">
+                            <thead><tr><th>Reçu</th><th>Date</th><th>Mode</th><th>Montant</th></tr></thead>
+                            <tbody>
+                              @for (paiement of facture.paiements; track $index) {
+                                <tr><td>{{ paiement.numero || '—' }}</td><td>{{ paiement.date_paiement | date:'dd/MM/yyyy' }}</td><td>{{ paiement.mode_paiement }}</td><td>{{ paiement.montant | number }} FCFA</td></tr>
+                              }
+                            </tbody>
+                          </table>
+                        </div>
+                      }
+                    </article>
+                  }
+                } @else {
+                  <p class="portal-empty">Aucune facture enregistrée pour cet élève.</p>
+                }
+              </details>
+            </article>
+          }
         }
         @if (portalData.type === 'parent' && portalData.children?.length === 0) {
           <div class="empty-state"><span>Aucun élève n’est encore associé à ce compte parent.</span></div>

@@ -3,6 +3,7 @@ export interface Matiere {
   code?: string;
   libelle?: string;
   description?: string;
+  coefficient?: number;
   actif?: boolean;
   enseignants?: Array<{
     id: number;

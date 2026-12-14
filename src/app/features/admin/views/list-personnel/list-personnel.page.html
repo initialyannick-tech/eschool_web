@@ -1,0 +1,100 @@
+<app-page-header [backBtn]="true" [titre]="'Gestion du personnel'"></app-page-header>
+
+<main class="personnel-page">
+  @if (errorMessage) { <div class="personnel-feedback personnel-feedback--error" role="alert">{{ errorMessage }}</div> }
+  @if (successMessage) { <div class="personnel-feedback personnel-feedback--success" role="status">{{ successMessage }}</div> }
+
+  @if (canCreate || (editingId && canEdit)) {
+    <form class="personnel-card personnel-form" (ngSubmit)="save()">
+      <div class="personnel-heading">
+        <div>
+          <h1>{{ editingId ? 'Modifier une fiche' : 'Ajouter un membre du personnel' }}</h1>
+          <p>Les comptes de connexion restent facultatifs; les fiches enseignants existantes sont conservées.</p>
+        </div>
+      </div>
+
+      <div class="personnel-grid">
+        <label>Type de personnel
+          <select name="type" [(ngModel)]="form.type" required>
+            <option value="administratif">Personnel administratif</option>
+            <option value="enseignant">Enseignant</option>
+          </select>
+        </label>
+        <label>Compte utilisateur (facultatif)
+          <select name="utilisateur_id" [(ngModel)]="form.utilisateur_id" (ngModelChange)="selectAccount($event)">
+            <option value="">Aucun compte associé</option>
+            @for (account of comptesDisponibles; track account.id) {
+              <option [value]="account.id">{{ account.prenom }} {{ account.nom }} · {{ account.role?.libelle }}</option>
+            }
+          </select>
+        </label>
+        <label>Matricule<input name="matricule" [(ngModel)]="form.matricule" maxlength="60"></label>
+        <label>Nom<input name="nom" [(ngModel)]="form.nom" required maxlength="100"></label>
+        <label>Prénom<input name="prenom" [(ngModel)]="form.prenom" required maxlength="100"></label>
+        <label>Fonction<input name="fonction" [(ngModel)]="form.fonction" required maxlength="120"></label>
+        <label>Service<input name="service" [(ngModel)]="form.service" maxlength="120"></label>
+        <label>Statut professionnel
+          <select name="statut" [(ngModel)]="form.statut">
+            <option value="">Non renseigné</option>
+            <option value="fonctionnaire">Fonctionnaire</option>
+            <option value="contractuel">Contractuel</option>
+          </select>
+        </label>
+        @if (form.type === 'enseignant') {
+          <label>Spécialité<input name="specialite" [(ngModel)]="form.specialite" maxlength="120"></label>
+        }
+        <label>E-mail<input type="email" name="email" [(ngModel)]="form.email" maxlength="255"></label>
+        <label>Téléphone<input type="tel" name="telephone" [(ngModel)]="form.telephone" maxlength="30"></label>
+        <label>Date d’embauche<input type="date" name="date_embauche" [(ngModel)]="form.date_embauche"></label>
+        <label class="personnel-grid__wide">Adresse<textarea name="adresse" rows="2" [(ngModel)]="form.adresse"></textarea></label>
+        <label class="personnel-grid__wide">Informations contractuelles<textarea name="informations_contrat" rows="3" [(ngModel)]="form.informations_contrat"></textarea></label>
+        @if (editingId) {
+          <label class="personnel-checkbox"><input type="checkbox" name="actif" [(ngModel)]="form.actif"> Fiche active</label>
+        }
+      </div>
+
+      <div class="personnel-actions">
+        <button class="personnel-button personnel-button--primary" type="submit" [disabled]="isSaving">
+          {{ isSaving ? 'Enregistrement…' : editingId ? 'Enregistrer les modifications' : 'Créer la fiche' }}
+        </button>
+        @if (editingId) { <button class="personnel-button" type="button" (click)="cancelEdit()">Annuler</button> }
+      </div>
+    </form>
+  }
+
+  <section class="personnel-card">
+    <div class="personnel-list-heading">
+      <div><h2>Personnel de l’établissement</h2><p>Enseignants et personnel administratif.</p></div>
+      <form class="personnel-search" (ngSubmit)="load()">
+        <input name="recherche" [(ngModel)]="recherche" placeholder="Nom, matricule, fonction ou service">
+        <button type="submit">Rechercher</button>
+      </form>
+    </div>
+    <div class="personnel-table-wrap">
+      <table class="personnel-table">
+        <thead><tr><th>Identité</th><th>Fonction / service</th><th>Statut professionnel</th><th>Compte</th><th>État</th><th>Actions</th></tr></thead>
+        <tbody>
+          @if (isLoading) {
+            <tr><td colspan="6" class="personnel-empty">Chargement du personnel…</td></tr>
+          } @else {
+            @for (personnel of personnels; track personnel.id) {
+              <tr>
+                <td><strong>{{ personnel.prenom }} {{ personnel.nom }}</strong><small>{{ personnel.matricule || 'Matricule non renseigné' }} · {{ personnel.email || 'Sans e-mail' }}</small></td>
+                <td>{{ personnel.fonction }}<small>{{ personnel.service || personnel.specialite || '—' }}</small></td>
+                <td>{{ personnel.statut === 'fonctionnaire' ? 'Fonctionnaire' : personnel.statut === 'contractuel' ? 'Contractuel' : 'Non renseigné' }}</td>
+                <td>{{ personnel.utilisateur?.role?.libelle || 'Aucun compte associé' }}</td>
+                <td><span class="personnel-status" [class.personnel-status--off]="!personnel.actif">{{ personnel.actif ? 'Actif' : 'Inactif' }}</span></td>
+                <td class="personnel-actions-cell">
+                  @if (canEdit) { <button type="button" (click)="edit(personnel)">Modifier</button> }
+                  @if (canDelete && personnel.actif) { <button type="button" class="personnel-delete" (click)="deactivate(personnel)">Désactiver</button> }
+                </td>
+              </tr>
+            } @empty {
+              <tr><td colspan="6" class="personnel-empty">Aucune fiche de personnel trouvée.</td></tr>
+            }
+          }
+        </tbody>
+      </table>
+    </div>
+  </section>
+</main>

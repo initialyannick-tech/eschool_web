@@ -1,0 +1,301 @@
+<app-page-header [backBtn]="true" [titre]="'Finances'" [logo]="'assets/img/eschool_logo.png'"></app-page-header>
+
+<main class="finance-page">
+  <header class="finance-heading">
+    <div>
+      <h1>Gestion financière</h1>
+      <p>Suivez les frais, les factures, les encaissements et les dépenses de l’établissement.</p>
+    </div>
+    <button class="refresh-button" type="button" (click)="loadAll()" [disabled]="isLoading">
+      <i class="bi bi-arrow-clockwise"></i> Actualiser
+    </button>
+  </header>
+
+  @if (errorMessage) {
+    <div class="feedback feedback--error" role="alert"><i class="bi bi-exclamation-circle"></i>{{ errorMessage }}</div>
+  }
+  @if (successMessage) {
+    <div class="feedback feedback--success" role="status"><i class="bi bi-check-circle"></i>{{ successMessage }}</div>
+  }
+
+  <nav class="finance-tabs" aria-label="Rubriques financières">
+    @for (tab of visibleTabs; track tab) {
+      <button type="button" [class.active]="activeTab === tab" (click)="selectTab(tab)">
+        @switch (tab) {
+          @case ('tableau') { <i class="bi bi-speedometer2"></i> Tableau de bord }
+          @case ('factures') { <i class="bi bi-receipt"></i> Factures }
+          @case ('tarifs') { <i class="bi bi-tags"></i> Frais et tarifs }
+          @case ('paiements') { <i class="bi bi-wallet2"></i> Paiements }
+          @case ('depenses') { <i class="bi bi-credit-card-2-front"></i> Dépenses }
+        }
+      </button>
+    }
+  </nav>
+
+  @if (isLoading) {
+    <section class="finance-card loading-state">
+      <span class="loading-spinner"></span> Chargement des données financières…
+    </section>
+  } @else {
+    @if (activeTab === 'tableau') {
+      <section class="finance-section">
+        <div class="summary-grid">
+          <article class="summary-card">
+            <span class="summary-card__icon summary-card__icon--green"><i class="bi bi-receipt"></i></span>
+            <div><small>Total facturé</small><strong>{{ formatMoney(dashboardData?.montant_facture) }} FCFA</strong></div>
+          </article>
+          <article class="summary-card">
+            <span class="summary-card__icon summary-card__icon--gold"><i class="bi bi-cash-stack"></i></span>
+            <div><small>Total encaissé</small><strong>{{ formatMoney(dashboardData?.montant_encaisse) }} FCFA</strong></div>
+          </article>
+          <article class="summary-card">
+            <span class="summary-card__icon summary-card__icon--orange"><i class="bi bi-hourglass-split"></i></span>
+            <div><small>Reste à payer</small><strong>{{ formatMoney(dashboardData?.reste_a_payer) }} FCFA</strong></div>
+          </article>
+          <article class="summary-card">
+            <span class="summary-card__icon summary-card__icon--red"><i class="bi bi-exclamation-circle"></i></span>
+            <div><small>Factures impayées</small><strong>{{ dashboardData?.impayes || 0 }}</strong></div>
+          </article>
+          <article class="summary-card">
+            <span class="summary-card__icon summary-card__icon--gold"><i class="bi bi-wallet"></i></span>
+            <div><small>Dépenses validées</small><strong>{{ formatMoney(dashboardData?.montant_depenses) }} FCFA</strong></div>
+          </article>
+          <article class="summary-card">
+            <span class="summary-card__icon summary-card__icon--green"><i class="bi bi-graph-up-arrow"></i></span>
+            <div><small>Solde encaissé - dépenses</small><strong>{{ formatMoney(dashboardData?.solde) }} FCFA</strong></div>
+          </article>
+        </div>
+
+        <section class="finance-card">
+          <div class="section-heading">
+            <div><h2>Factures récentes</h2><p>Dernières factures émises par l’établissement.</p></div>
+            <button type="button" class="text-button" (click)="selectTab('factures')">Toutes les factures <i class="bi bi-arrow-right"></i></button>
+          </div>
+          <div class="table-wrap">
+            <table class="finance-table">
+              <thead><tr><th>Numéro</th><th>Élève</th><th>Année scolaire</th><th>Total</th><th>Payé</th><th>Statut</th></tr></thead>
+              <tbody>
+                @for (invoice of dashboardData?.factures_recentes || []; track invoice.id) {
+                  <tr>
+                    <td><strong>{{ invoice.numero }}</strong></td>
+                    <td>{{ invoice.eleve?.prenom }} {{ invoice.eleve?.nom }}</td>
+                    <td>{{ invoice.annee_scolaire || '—' }}</td>
+                    <td>{{ formatMoney(invoice.montant_total) }} FCFA</td>
+                    <td>{{ formatMoney(invoice.montant_paye) }} FCFA</td>
+                    <td><span class="status-pill" [attr.data-status]="invoice.statut">{{ statusLabel(invoice.statut) }}</span></td>
+                  </tr>
+                } @empty {
+                  <tr><td class="empty-row" colspan="6">Aucune facture enregistrée.</td></tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </section>
+    }
+
+    @if (activeTab === 'factures') {
+      <section class="finance-section">
+        @if (canCreateInvoices) {
+          <form class="finance-card data-form" (ngSubmit)="saveInvoice()">
+            <div class="section-heading"><div><h2>Émettre une facture</h2><p>La facture est rattachée à l’élève et à une année scolaire.</p></div></div>
+            <div class="form-grid">
+              <label>Élève
+                <select name="eleve_id" [(ngModel)]="invoiceForm.eleve_id" (ngModelChange)="onInvoiceContextChanged()" required>
+                  <option value="">Sélectionner un élève</option>
+                  @for (eleve of lookups.eleves; track eleve.id) { <option [value]="eleve.id">{{ eleve.matricule }} — {{ eleve.prenom }} {{ eleve.nom }}</option> }
+                </select>
+              </label>
+              <label>Année scolaire
+                <select name="annee" [(ngModel)]="invoiceForm.annee_scolaire_id" (ngModelChange)="onInvoiceContextChanged()" required>
+                  <option value="">Sélectionner une année</option>
+                  @for (annee of lookups.annees_scolaires; track annee.id) { <option [value]="annee.id">{{ annee.libelle }}</option> }
+                </select>
+              </label>
+              <label>Date de facture<input type="date" name="date_facture" [(ngModel)]="invoiceForm.date_facture" required></label>
+              <label>Date d’échéance (facultative)<input type="date" name="date_echeance" [(ngModel)]="invoiceForm.date_echeance"></label>
+            </div>
+            @if (invoiceEnrollment) {
+              <div class="finance-notice">
+                Inscription : <strong>{{ invoiceEnrollment.classe.nom }}</strong>
+                · {{ invoiceEnrollment.classe.cycle || 'Cycle non précisé' }}
+                · {{ invoiceEnrollment.classe.serie || 'Série non précisée' }}
+              </div>
+            } @else if (invoiceForm.eleve_id && invoiceForm.annee_scolaire_id) {
+              <div class="finance-notice finance-notice--warning">Une inscription confirmée dans une classe est nécessaire avant de créer la facture.</div>
+            }
+            <div class="invoice-line-editor">
+              <label>Tarif
+                <select name="tarif" [(ngModel)]="invoiceLine.tarif_id">
+                  <option value="">Choisir un tarif compatible avec l’inscription</option>
+                  @for (tarif of applicableTariffs; track tarif.id) {
+                    <option [value]="tarif.id">{{ tarif.type_frais?.libelle }} — {{ formatMoney(tarif.montant) }} FCFA · {{ tarif.classe?.nom || 'Toutes classes' }} · {{ tarif.cycle?.libelle || 'Tous cycles' }} · {{ tarif.serie?.libelle || 'Toutes séries' }}</option>
+                  }
+                </select>
+              </label>
+              <label>Quantité<input type="number" name="quantite" min="1" max="1000" [(ngModel)]="invoiceLine.quantite"></label>
+              <button type="button" class="secondary-button add-line" (click)="addInvoiceLine()"><i class="bi bi-plus-lg"></i> Ajouter</button>
+            </div>
+            @if (invoiceLines.length) {
+              <div class="table-wrap">
+                <table class="finance-table">
+                  <thead><tr><th>Frais</th><th>Quantité</th><th>Prix unitaire</th><th>Total</th><th></th></tr></thead>
+                  <tbody>
+                    @for (line of invoiceLines; track line.tarif_id; let index = $index) {
+                      <tr><td>{{ line.libelle }}</td><td>{{ line.quantite }}</td><td>{{ formatMoney(line.montant) }} FCFA</td><td>{{ formatMoney(line.montant * line.quantite) }} FCFA</td><td><button type="button" class="icon-action danger" (click)="removeInvoiceLine(index)" aria-label="Retirer la ligne"><i class="bi bi-trash"></i></button></td></tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+              <div class="invoice-total">Total de la facture <strong>{{ formatMoney(invoiceTotal) }} FCFA</strong></div>
+            }
+            <label>Observation<textarea name="observation" rows="2" [(ngModel)]="invoiceForm.observation"></textarea></label>
+            <button class="primary-button" type="submit" [disabled]="isSaving || !invoiceForm.eleve_id || !invoiceForm.annee_scolaire_id || !invoiceLines.length">
+              <i class="bi bi-file-earmark-plus"></i>{{ isSaving ? 'Enregistrement…' : 'Créer la facture' }}
+            </button>
+          </form>
+        }
+
+        <section class="finance-card">
+          <div class="section-heading">
+            <div><h2>Factures</h2><p>Montant dû, paiements reçus et statut de chaque facture.</p></div>
+            <div class="search-control"><i class="bi bi-search"></i><input aria-label="Rechercher une facture" placeholder="Numéro, élève, matricule…" [(ngModel)]="searchText" (keyup.enter)="searchInvoices()"><button type="button" (click)="searchInvoices()">Rechercher</button></div>
+          </div>
+          <div class="table-wrap">
+            <table class="finance-table">
+              <thead><tr><th>Facture</th><th>Élève / Parent</th><th>Année</th><th>Date</th><th>Total</th><th>Payé</th><th>Reste</th><th>Statut</th><th>Actions</th></tr></thead>
+              <tbody>
+                @for (invoice of invoices; track invoice.id) {
+                  <tr>
+                    <td><strong>{{ invoice.numero }}</strong><small>Échéance : {{ invoice.date_echeance || '—' }}</small></td>
+                    <td>{{ invoice.eleve?.prenom }} {{ invoice.eleve?.nom }}<small>{{ invoice.parent?.prenom }} {{ invoice.parent?.nom }}</small></td>
+                    <td>{{ invoice.annee_scolaire || '—' }}</td><td>{{ invoice.date_facture }}</td>
+                    <td>{{ formatMoney(invoice.montant_total) }} FCFA</td><td>{{ formatMoney(invoice.montant_paye) }} FCFA</td><td>{{ formatMoney(invoice.montant_restant) }} FCFA</td>
+                    <td><span class="status-pill" [attr.data-status]="invoice.statut">{{ statusLabel(invoice.statut) }}</span></td>
+                    <td>@if (canCancelInvoices && invoice.statut !== 'annulee') { <button type="button" class="icon-action danger" title="Annuler la facture" (click)="cancelInvoice(invoice)"><i class="bi bi-x-circle"></i></button> }</td>
+                  </tr>
+                } @empty { <tr><td class="empty-row" colspan="9">Aucune facture trouvée.</td></tr> }
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </section>
+    }
+
+    @if (activeTab === 'tarifs') {
+      <section class="finance-section">
+        @if (canManageFees) {
+          <form class="finance-card data-form compact-form" (ngSubmit)="saveFeeType()">
+            <div class="section-heading"><div><h2>Types de frais</h2><p>Ex. inscription, scolarité, tenue, transport ou cantine.</p></div></div>
+            <div class="form-grid">
+              <label>Libellé<input name="feeLabel" [(ngModel)]="feeTypeForm.libelle" maxlength="120" required></label>
+              <label>Description<input name="feeDescription" [(ngModel)]="feeTypeForm.description"></label>
+            </div>
+            <button class="secondary-button" type="submit" [disabled]="isSaving || !feeTypeForm.libelle"><i class="bi bi-plus-lg"></i> Ajouter le type</button>
+          </form>
+        }
+
+        @if (canManageTariffs) {
+          <form class="finance-card data-form" (ngSubmit)="saveTariff()">
+            <div class="section-heading"><div><h2>Définir un tarif</h2><p>Un tarif s’applique à une année et, facultativement, à une classe.</p></div></div>
+            <div class="form-grid">
+              <label>Type de frais<select name="type_frais_id" [(ngModel)]="tariffForm.type_frais_id" required><option value="">Sélectionner</option>@for (type of feeTypes; track type.id) { @if (type.actif) { <option [value]="type.id">{{ type.libelle }}</option> } }</select></label>
+              <label>Année scolaire<select name="tarif_annee" [(ngModel)]="tariffForm.annee_scolaire_id" required><option value="">Sélectionner</option>@for (annee of lookups.annees_scolaires; track annee.id) { <option [value]="annee.id">{{ annee.libelle }}</option> }</select></label>
+              <label>Classe (facultatif)<select name="tarif_classe" [(ngModel)]="tariffForm.classe_id"><option value="">Toutes les classes</option>@for (classe of lookups.classes; track classe.id) { <option [value]="classe.id">{{ classe.nom }} — {{ classe.anneeScolaire?.libelle }}</option> }</select></label>
+              <label>Cycle (facultatif)<select name="tarif_cycle" [(ngModel)]="tariffForm.cycle_id"><option value="">Tous les cycles</option>@for (cycle of lookups.cycles; track cycle.id) { <option [value]="cycle.id">{{ cycle.libelle }}</option> }</select></label>
+              <label>Série / filière (facultatif)<select name="tarif_serie" [(ngModel)]="tariffForm.serie_id"><option value="">Toutes les séries</option>@for (serie of lookups.series; track serie.id) { <option [value]="serie.id">{{ serie.libelle }}</option> }</select></label>
+              <label>Montant (FCFA)<input type="number" min="1" step="1" name="tarif_montant" [(ngModel)]="tariffForm.montant" required></label>
+            </div>
+            <button class="primary-button" type="submit" [disabled]="isSaving || !tariffForm.type_frais_id || !tariffForm.annee_scolaire_id || !tariffForm.montant"><i class="bi bi-tags"></i> Enregistrer le tarif</button>
+          </form>
+        }
+
+        <section class="finance-card">
+          <div class="section-heading"><div><h2>Tarifs enregistrés</h2><p>Les tarifs utilisés sur des factures restent protégés contre la modification.</p></div></div>
+          <div class="table-wrap">
+            <table class="finance-table">
+              <thead><tr><th>Type de frais</th><th>Année</th><th>Classe / cycle / série</th><th>Montant</th><th>État</th></tr></thead>
+              <tbody>@for (tarif of tariffs; track tarif.id) { <tr><td>{{ tarif.type_frais?.libelle }}</td><td>{{ tarif.annee_scolaire?.libelle }}</td><td>{{ tarif.classe?.nom || 'Toutes les classes' }} · {{ tarif.cycle?.libelle || 'Tous les cycles' }} · {{ tarif.serie?.libelle || 'Toutes les séries' }}</td><td>{{ formatMoney(tarif.montant) }} FCFA</td><td><span class="status-pill" [attr.data-status]="tarif.actif ? 'reglee' : 'annulee'">{{ tarif.actif ? 'Actif' : 'Inactif' }}</span></td></tr> } @empty { <tr><td class="empty-row" colspan="5">Aucun tarif enregistré.</td></tr> }</tbody>
+            </table>
+          </div>
+        </section>
+      </section>
+    }
+
+    @if (activeTab === 'paiements') {
+      <section class="finance-section">
+        @if (canCreatePayments) {
+          <form class="finance-card data-form" (ngSubmit)="savePayment()">
+            <div class="section-heading"><div><h2>Enregistrer un paiement</h2><p>Le paiement est contrôlé et ne peut pas dépasser le solde de la facture.</p></div></div>
+            <div class="form-grid">
+              <label>Facture
+                <select name="facture_paiement" [(ngModel)]="paymentForm.facture_id" required>
+                  <option value="">Sélectionner une facture à régler</option>
+                  @for (invoice of invoices; track invoice.id) { @if (invoice.montant_restant > 0 && invoice.statut !== 'annulee') { <option [value]="invoice.id">{{ invoice.numero }} — {{ invoice.eleve?.prenom }} {{ invoice.eleve?.nom }} — reste {{ formatMoney(invoice.montant_restant) }} FCFA</option> } }
+                </select>
+              </label>
+              <label>Montant (FCFA)<input type="number" min="1" step="1" name="montant_paiement" [(ngModel)]="paymentForm.montant" required></label>
+              <label>Date du paiement<input type="date" name="date_paiement" [(ngModel)]="paymentForm.date_paiement" required></label>
+              <label>Mode de paiement<select name="mode_paiement" [(ngModel)]="paymentForm.mode_paiement" required>@for (mode of lookups.modes_paiement; track mode) { <option [value]="mode">{{ modeLabel(mode) }}</option> }</select></label>
+              <label>Payeur<input name="payeur" [(ngModel)]="paymentForm.payeur" placeholder="Parent ou responsable (facultatif)"></label>
+              <label>Référence (facultative)<input name="reference_paiement" [(ngModel)]="paymentForm.reference"></label>
+            </div>
+            <button class="primary-button" type="submit" [disabled]="isSaving || !paymentForm.facture_id || !paymentForm.montant"><i class="bi bi-cash-coin"></i> Enregistrer le paiement</button>
+          </form>
+        }
+        <section class="finance-card">
+          <div class="section-heading"><div><h2>Historique des paiements</h2><p>Chaque encaissement validé possède un reçu imprimable.</p></div></div>
+          <div class="table-wrap">
+            <table class="finance-table">
+              <thead><tr><th>Reçu / Paiement</th><th>Facture / Élève</th><th>Date</th><th>Payeur</th><th>Montant</th><th>Mode</th><th>Statut</th><th>Actions</th></tr></thead>
+              <tbody>@for (payment of payments; track payment.id) {
+                <tr><td><strong>{{ payment.numero }}</strong></td><td>{{ payment.facture?.numero }}<small>{{ payment.facture?.eleve?.prenom }} {{ payment.facture?.eleve?.nom }}</small></td><td>{{ payment.date_paiement }}</td><td>{{ payment.payeur }}</td><td>{{ formatMoney(payment.montant) }} FCFA</td><td>{{ modeLabel(payment.mode_paiement) }}</td><td><span class="status-pill" [attr.data-status]="payment.statut">{{ statusLabel(payment.statut) }}</span></td>
+                  <td><button type="button" class="icon-action" title="Afficher / imprimer le reçu" (click)="printReceipt(payment)"><i class="bi bi-printer"></i></button>@if (canCancelPayments && payment.statut === 'valide') { <button type="button" class="icon-action danger" title="Annuler le paiement" (click)="cancelPayment(payment)"><i class="bi bi-x-circle"></i></button>}</td></tr>
+              } @empty { <tr><td class="empty-row" colspan="8">Aucun paiement enregistré.</td></tr> }</tbody>
+            </table>
+          </div>
+        </section>
+      </section>
+    }
+
+    @if (activeTab === 'depenses') {
+      <section class="finance-section">
+        @if (canCreateExpenses) {
+          <form class="finance-card data-form" (ngSubmit)="saveExpense()">
+            <div class="section-heading"><div><h2>Enregistrer une dépense</h2><p>Conservez la catégorie, le bénéficiaire et le justificatif de chaque sortie.</p></div></div>
+            <div class="form-grid">
+              <label>Catégorie<select name="categorie_depense_id" [(ngModel)]="expenseForm.categorie_depense_id" required><option value="">Sélectionner</option>@for (category of expenseCategories; track category.id) { @if (category.actif) { <option [value]="category.id">{{ category.libelle }}</option> } }</select></label>
+              <label>Bénéficiaire / Fournisseur<input name="beneficiaire" [(ngModel)]="expenseForm.beneficiaire" maxlength="180" required></label>
+              <label>Montant (FCFA)<input type="number" min="1" step="1" name="montant_depense" [(ngModel)]="expenseForm.montant" required></label>
+              <label>Date<input type="date" name="date_depense" [(ngModel)]="expenseForm.date_depense" required></label>
+              <label>Mode de paiement<select name="mode_depense" [(ngModel)]="expenseForm.mode_paiement">@for (mode of lookups.modes_paiement; track mode) { <option [value]="mode">{{ modeLabel(mode) }}</option> }</select></label>
+              <label>Justificatif (facultatif)<input type="file" accept=".pdf,.jpg,.jpeg,.png,.doc,.docx,.xls,.xlsx" (change)="setExpenseAttachment($event)"></label>
+            </div>
+            <label>Motif<textarea name="motif" [(ngModel)]="expenseForm.motif" rows="3" maxlength="5000" required></textarea></label>
+            <button class="primary-button" type="submit" [disabled]="isSaving || !expenseForm.categorie_depense_id || !expenseForm.beneficiaire || !expenseForm.montant || !expenseForm.motif"><i class="bi bi-plus-circle"></i> Enregistrer la dépense</button>
+          </form>
+        }
+
+        @if (canCreateExpenses) {
+          <form class="finance-card data-form compact-form" (ngSubmit)="createExpenseCategory()">
+            <div class="section-heading"><div><h2>Catégories de dépenses</h2><p>Ajoutez une catégorie pour classer les dépenses.</p></div></div>
+            <div class="inline-form"><input name="newCategory" [(ngModel)]="newExpenseCategory" placeholder="Ex. Fournitures scolaires" maxlength="120" required><button class="secondary-button" type="submit" [disabled]="isSaving || !newExpenseCategory.trim()"><i class="bi bi-plus-lg"></i> Ajouter la catégorie</button></div>
+          </form>
+        }
+
+        <section class="finance-card">
+          <div class="section-heading"><div><h2>Dépenses</h2><p>Les dépenses annulées sont conservées dans l’historique.</p></div></div>
+          <div class="table-wrap">
+            <table class="finance-table">
+              <thead><tr><th>Numéro</th><th>Date</th><th>Catégorie / Bénéficiaire</th><th>Motif</th><th>Montant</th><th>Mode</th><th>Justificatif</th><th>Actions</th></tr></thead>
+              <tbody>@for (expense of expenses; track expense.id) {
+                <tr><td><strong>{{ expense.numero }}</strong><small>{{ statusLabel(expense.statut) }}</small></td><td>{{ expense.date_depense }}</td><td>{{ expense.categorie }}<small>{{ expense.beneficiaire }}</small></td><td>{{ expense.motif }}</td><td>{{ formatMoney(expense.montant) }} FCFA</td><td>{{ modeLabel(expense.mode_paiement) }}</td><td>@if (expense.justificatif_url) { <button type="button" class="text-button" (click)="downloadJustificatif(expense)"><i class="bi bi-paperclip"></i> {{ expense.justificatif_nom }}</button> } @else { — }</td>
+                  <td>@if (canCancelExpenses && expense.statut === 'valide') { <button type="button" class="icon-action danger" title="Annuler la dépense" (click)="cancelExpense(expense)"><i class="bi bi-x-circle"></i></button> }</td></tr>
+              } @empty { <tr><td class="empty-row" colspan="8">Aucune dépense enregistrée.</td></tr> }</tbody>
+            </table>
+          </div>
+        </section>
+      </section>
+    }
+  }
+</main>

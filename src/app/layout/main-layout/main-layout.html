@@ -106,6 +106,10 @@
 
       <div class="sidebar-nav__group">
         <span class="sidebar-nav__label">Gestion</span>
+        <a class="sidebar-nav__link" *ngxPermissionsOnly="['facture.consulter']" routerLink="/finance" routerLinkActive="sidebar-nav__link--active">
+          <i class="bi bi-cash-coin"></i>
+          <span>Finances</span>
+        </a>
         <a class="sidebar-nav__link" *ngxPermissionsOnly="['service.management']" routerLink="/departement/list" routerLinkActive="sidebar-nav__link--active">
           <i class="bi bi-building"></i>
           <span>Départements</span>
@@ -177,6 +181,11 @@
           </span>
         </a>
 
+        <a class="sidebar-nav__link" *ngxPermissionsOnly="['personnel.management']" routerLink="/admin/personnel" routerLinkActive="sidebar-nav__link--active">
+          <i class="bi bi-person-badge"></i>
+          <span>Gestion du personnel</span>
+        </a>
+
         <a class="sidebar-nav__link" *ngxPermissionsOnly="['salle.management']" routerLink="/pedagogie/list-salle" routerLinkActive="sidebar-nav__link--active">
           <i class="bi bi-door-open"></i>
           <span>Gestion Salles</span>
@@ -185,6 +194,11 @@
         <a class="sidebar-nav__link" *ngxPermissionsOnly="['emploi_temps.management']" routerLink="/pedagogie/emploi-du-temps" routerLinkActive="sidebar-nav__link--active">
           <i class="bi bi-calendar-week"></i>
           <span>Emploi du Temps</span>
+        </a>
+
+        <a class="sidebar-nav__link" *ngxPermissionsOnly="['evaluation.management']" routerLink="/pedagogie/suivi-scolaire" routerLinkActive="sidebar-nav__link--active">
+          <i class="bi bi-journal-check"></i>
+          <span>Suivi scolaire</span>
         </a>
 
         <a class="sidebar-nav__link" *ngxPermissionsOnly="['role.management']" routerLink="/admin/roles" routerLinkActive="sidebar-nav__link--active">

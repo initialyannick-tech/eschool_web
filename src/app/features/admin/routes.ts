@@ -15,6 +15,10 @@ export const ADMIN_ROUTES: Routes = [
         loadComponent: () => import('./views/list-enseignant/list-enseignant.page').then(m => m.ListEnseignantPage)
       },
       {
+        path: 'personnel',
+        loadComponent: () => import('./views/list-personnel/list-personnel.page').then(m => m.ListPersonnelPage)
+      },
+      {
         path: 'enseignants/detail/:id',
         loadComponent: () => import('./views/detail-enseignant/detail-enseignant.page').then(m => m.DetailEnseignantPage)
       },

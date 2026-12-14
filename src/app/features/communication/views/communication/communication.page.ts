@@ -67,6 +67,24 @@ export class CommunicationPage {
     return role.includes('parent') || role.includes('élève') || role.includes('eleve');
   }
 
+  get portalStudents(): any[] {
+    if (!this.portalData) {
+      return [];
+    }
+    return this.portalData.type === 'parent'
+      ? this.portalData.children ?? []
+      : this.portalData.profile ? [this.portalData.profile] : [];
+  }
+
+  attendanceLabel(status: string): string {
+    return ({
+      present: 'Présent',
+      absent_justifie: 'Absent justifié',
+      absent_non_justifie: 'Absent non justifié',
+      retard: 'En retard'
+    } as Record<string, string>)[status] ?? status;
+  }
+
   ngOnInit(): void {
     if (this.canReadAnnouncements) {
       this.loadAnnouncements();

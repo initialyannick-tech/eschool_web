@@ -31,6 +31,7 @@
       <colgroup>
         <col class="col-code">
         <col class="col-libelle">
+        <col class="col-coefficient">
         <col class="col-description">
         <col class="col-statut">
         <col class="col-enseignant">
@@ -41,6 +42,7 @@
       <tr>
         <th>Code</th>
         <th>Libellé</th>
+        <th>Coefficient</th>
         <th>Description</th>
         <th class="status-header">Statut</th>
         <th>Enseignant</th>
@@ -50,7 +52,7 @@
       <tbody>
         @if (isLoad) {
           <tr>
-            <td colspan="6" class="users-table__loading">
+            <td colspan="7" class="users-table__loading">
               <div class="loading-content">
                 <span class="loading-spinner"></span>
                 <span>Chargement des matières...</span>
@@ -74,6 +76,7 @@
                 </div>
               </td>
               <td><span class="table-text">{{ matiere.libelle ?? '-' }}</span></td>
+              <td><span class="table-text">{{ matiere.coefficient ?? 1 }}</span></td>
               <td><span class="table-text">{{ matiere.description ?? '-' }}</span></td>
               <td>
                 @if (matiere.actif === true) {

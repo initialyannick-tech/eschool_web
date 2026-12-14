@@ -2,6 +2,113 @@
    DOSSIER ÉLÈVE
    ========================================================= */
 
+.eleve-schooling {
+  display: grid;
+  gap: 16px;
+  padding: 22px;
+  border: 1px solid #e7ebf1;
+  border-radius: 14px;
+  background: #fff;
+}
+
+.eleve-schooling__heading h5 {
+  margin: 0;
+  color: #222b3a;
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.eleve-schooling__heading p {
+  margin: 5px 0 0;
+  color: #727d8e;
+  font-size: 13px;
+}
+
+.eleve-schooling__form {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  align-items: end;
+  gap: 14px;
+  padding: 16px;
+  border-radius: 11px;
+  background: #f7f9fc;
+}
+
+.eleve-schooling__form label {
+  display: grid;
+  gap: 6px;
+  color: #596477;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.eleve-schooling__form select,
+.eleve-schooling__form input {
+  min-height: 38px;
+  padding: 8px 10px;
+  border: 1px solid #dfe5ec;
+  border-radius: 8px;
+  background: #fff;
+  color: #222b3a;
+  font: inherit;
+}
+
+.eleve-schooling__form button {
+  min-height: 38px;
+  padding: 8px 14px;
+  border: 0;
+  border-radius: 8px;
+  background: #07543f;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.eleve-schooling__form button:disabled {
+  cursor: wait;
+  opacity: .6;
+}
+
+.eleve-schooling__feedback {
+  padding: 10px 12px;
+  border-radius: 8px;
+  font-size: 13px;
+}
+
+.eleve-schooling__feedback--error { background: #fff0ef; color: #a5312b; }
+.eleve-schooling__feedback--success { background: #e3f6ea; color: #17803c; }
+
+.eleve-schooling__list {
+  display: grid;
+  gap: 9px;
+}
+
+.eleve-schooling__item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 13px 15px;
+  border: 1px solid #e7ebf1;
+  border-radius: 10px;
+}
+
+.eleve-schooling__item > div {
+  display: grid;
+  gap: 4px;
+}
+
+.eleve-schooling__item strong { color: #222b3a; font-size: 13px; }
+.eleve-schooling__item span { color: #727d8e; font-size: 12px; }
+.eleve-schooling__status {
+  padding: 5px 9px;
+  border-radius: 999px;
+  background: #e9f6f1;
+  color: #07543f !important;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
 .eleve-profile-card {
   display: flex;
   align-items: center;
