@@ -76,25 +76,27 @@
         @if (students.length) {
           <div class="table-wrap">
             <table>
-              <thead><tr><th>Élève</th><th>Note / {{ selectedEvaluation?.bareme }}</th><th>Observation</th><th>Motif de modification</th></tr></thead>
+              <thead><tr><th>Élève</th><th>Note / {{ selectedEvaluation?.bareme }}</th><th>État</th><th>Observation</th><th>Motif de modification</th></tr></thead>
               <tbody>
                 @for (student of students; track student.eleve_id) {
                   <tr>
                     <td><strong>{{ student.prenom }} {{ student.nom }}</strong><small>{{ student.matricule }}</small></td>
                     <td>
-                      <input class="short-input" type="number" [(ngModel)]="student.valeur" [name]="'grade-' + student.eleve_id" min="0" [max]="selectedEvaluation?.bareme" step="0.01">
+                      <input class="short-input" type="number" [(ngModel)]="student.valeur" [name]="'grade-' + student.eleve_id" min="0" [max]="selectedEvaluation?.bareme" step="0.01" [disabled]="!canSaveNotes">
                       @for (entry of student.historique; track $index) {
                         <small class="grade-history">{{ entry.ancienne }} → {{ entry.nouvelle }} · {{ entry.motif }} ({{ entry.modificateur }} · {{ entry.date | date:'dd/MM/yyyy' }})</small>
                       }
                     </td>
-                    <td><input [(ngModel)]="student.observation" [name]="'observation-' + student.eleve_id" maxlength="1000"></td>
-                    <td><input [(ngModel)]="student.motif" [name]="'reason-' + student.eleve_id" placeholder="Requis si la note change"></td>
+                    <td><span class="status-pill" [class.status-pill--valid]="student.statut === 'valide'">{{ student.statut === 'valide' ? 'Validée' : student.statut === 'en_attente' ? 'En attente' : 'Non saisie' }}</span></td>
+                    <td><input [(ngModel)]="student.observation" [name]="'observation-' + student.eleve_id" maxlength="1000" [disabled]="!canSaveNotes"></td>
+                    <td><input [(ngModel)]="student.motif" [name]="'reason-' + student.eleve_id" placeholder="Requis si la note change" [disabled]="!canSaveNotes"></td>
                   </tr>
                 }
               </tbody>
             </table>
           </div>
-          <button class="primary-button" type="button" (click)="saveNotes()" [disabled]="saving"><i class="bi bi-save"></i>Enregistrer les notes</button>
+          @if (canSaveNotes) { <button class="primary-button" type="button" (click)="saveNotes()" [disabled]="saving"><i class="bi bi-save"></i>Enregistrer les notes</button> }
+          @if (canValidateNotes && pendingNotesCount) { <button class="primary-button" type="button" (click)="validatePendingNotes()" [disabled]="saving"><i class="bi bi-check2-circle"></i>Valider {{ pendingNotesCount }} note(s)</button> }
         } @else {
           <div class="empty-state">{{ evaluations.length ? 'Sélectionnez une évaluation pour afficher la liste des élèves.' : 'Aucune évaluation disponible pour cette classe.' }}</div>
         }
@@ -117,7 +119,7 @@
       @if (students.length) {
         <div class="table-wrap">
           <table>
-            <thead><tr><th>Élève</th><th>Statut</th><th>Minutes de retard</th><th>Motif</th></tr></thead>
+            <thead><tr><th>Élève</th><th>Statut</th><th>Minutes de retard</th><th>Heure constatée</th><th>Motif</th><th>Justification</th><th>Observation</th></tr></thead>
             <tbody>
               @for (student of students; track student.eleve_id) {
                 <tr>
@@ -128,7 +130,10 @@
                     </select>
                   </td>
                   <td><input class="short-input" type="number" [(ngModel)]="student.minutes_retard" [name]="'late-' + student.eleve_id" min="1" [disabled]="student.statut !== 'retard'"></td>
+                  <td><input class="short-input" type="time" [(ngModel)]="student.heure" [name]="'time-' + student.eleve_id" [disabled]="student.statut !== 'retard'"></td>
                   <td><input [(ngModel)]="student.motif" [name]="'reason-' + student.eleve_id" maxlength="1000"></td>
+                  <td><input [(ngModel)]="student.justification" [name]="'justification-' + student.eleve_id" maxlength="2000"></td>
+                  <td><input [(ngModel)]="student.observation" [name]="'attendance-observation-' + student.eleve_id" maxlength="2000"></td>
                 </tr>
               }
             </tbody>
@@ -155,7 +160,7 @@
       @if (bulletins.length) {
         <div class="table-wrap">
           <table>
-            <thead><tr><th>Rang</th><th>Élève</th><th>Moyenne / 20</th><th>Décision</th><th>Statut</th><th>Action</th></tr></thead>
+            <thead><tr><th>Rang</th><th>Élève</th><th>Moyenne / 20</th><th>Décision</th><th>Appréciation</th><th>Statut</th><th>Action</th></tr></thead>
             <tbody>
               @for (bulletin of bulletins; track bulletin.id) {
                 <tr>
@@ -167,8 +172,10 @@
                       <option [ngValue]="null">À définir</option><option value="admis">Admis</option><option value="redouble">Redouble</option><option value="passage_conditionnel">Passage conditionnel</option><option value="a_suivre">À suivre</option>
                     </select>
                   </td>
+                  <td><textarea [(ngModel)]="bulletin.appreciation" [name]="'appreciation-' + bulletin.id" rows="2" maxlength="2000" [disabled]="bulletin.statut === 'valide'"></textarea></td>
                   <td><span class="status-pill" [class.status-pill--valid]="bulletin.statut === 'valide'">{{ bulletin.statut === 'valide' ? 'Validé' : 'Brouillon' }}</span></td>
                   <td>
+                    <button class="small-button" type="button" (click)="printBulletin(bulletin)">Imprimer / PDF</button>
                     @if (bulletin.statut !== 'valide') {
                       <button class="small-button" type="button" (click)="saveDecision(bulletin, false)" [disabled]="saving || !bulletin.decision">Enregistrer</button>
                       @if (canValidateBulletins) { <button class="small-button small-button--primary" type="button" (click)="saveDecision(bulletin, true)" [disabled]="saving || !bulletin.decision">Valider</button> }

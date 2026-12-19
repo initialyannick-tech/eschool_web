@@ -1,0 +1,313 @@
+<app-page-header [backBtn]="true" [titre]="'Paramètres'" [logo]="'assets/img/eschool_logo.png'"></app-page-header>
+
+<main class="module-page">
+  <header class="module-heading">
+    <div>
+      <h1>Paramétrage général</h1>
+      <p>Configurez l’établissement, les années scolaires et la structure pédagogique.</p>
+    </div>
+    <button class="refresh-button" type="button" (click)="loadAll()" [disabled]="isLoading">
+      <i class="bi bi-arrow-clockwise"></i> Actualiser
+    </button>
+  </header>
+
+  @if (errorMessage) {
+    <div class="feedback feedback--error" role="alert"><i class="bi bi-exclamation-circle"></i>{{ errorMessage }}</div>
+  }
+  @if (successMessage) {
+    <div class="feedback feedback--success" role="status"><i class="bi bi-check-circle"></i>{{ successMessage }}</div>
+  }
+
+  <nav class="module-tabs" aria-label="Rubriques de paramétrage">
+    @for (tab of visibleTabs; track tab) {
+      <button type="button" [class.active]="activeTab === tab" (click)="selectTab(tab)">
+        @switch (tab) {
+          @case ('etablissement') { <i class="bi bi-building"></i> Établissement }
+          @case ('annees') { <i class="bi bi-calendar-range"></i> Années scolaires }
+          @case ('niveaux') { <i class="bi bi-bar-chart-steps"></i> Niveaux }
+          @case ('cycles') { <i class="bi bi-diagram-3"></i> Cycles }
+          @case ('series') { <i class="bi bi-signpost-split"></i> Séries / filières }
+        }
+      </button>
+    }
+  </nav>
+
+  @if (isLoading) {
+    <section class="module-card loading-state">
+      <span class="loading-spinner"></span> Chargement des paramètres…
+    </section>
+  } @else {
+    @if (activeTab === 'etablissement') {
+      <section class="module-section">
+        <form class="module-card data-form" (ngSubmit)="saveEtablissement()">
+          <div class="section-heading">
+            <div>
+              <h2>Informations de l’établissement</h2>
+              <p>Ces informations sont reprises automatiquement dans les cartes, attestations, bulletins et rapports.</p>
+            </div>
+            @if (!etablissement.configure) {
+              <span class="status-pill" data-tone="warning">Non configuré</span>
+            }
+          </div>
+
+          <div class="logo-editor">
+            <div class="logo-preview">
+              @if (etablissement.logo) {
+                <img [src]="etablissement.logo" alt="Logo de l’établissement">
+              } @else {
+                <i class="bi bi-image"></i>
+              }
+            </div>
+            <div>
+              <strong>Logo</strong>
+              <p>PNG, JPG ou WEBP, 2 Mo maximum.</p>
+              @if (canEditEtablissement) {
+                <input type="file" accept=".png,.jpg,.jpeg,.webp" (change)="setLogo($event)">
+              }
+            </div>
+          </div>
+
+          <fieldset class="form-grid form-grid--three" [disabled]="!canEditEtablissement">
+            <label class="span-all">Nom de l’établissement<input name="nom" [(ngModel)]="etablissement.nom" maxlength="180" required></label>
+            <label>Sigle<input name="sigle" [(ngModel)]="etablissement.sigle" maxlength="40"></label>
+            <label>Statut
+              <select name="statut" [(ngModel)]="etablissement.statut" required>
+                <option value="public">Public</option>
+                <option value="prive_reconnu">Privé reconnu</option>
+                <option value="prive_non_reconnu">Privé non reconnu</option>
+              </select>
+            </label>
+            <label>Directeur / responsable<input name="directeur" [(ngModel)]="etablissement.directeur" maxlength="180"></label>
+            <label>Adresse<input name="adresse" [(ngModel)]="etablissement.adresse" maxlength="255"></label>
+            <label>Ville<input name="ville" [(ngModel)]="etablissement.ville" maxlength="120"></label>
+            <label>Pays<input name="pays" [(ngModel)]="etablissement.pays" maxlength="120"></label>
+            <label>Téléphone<input name="telephone" [(ngModel)]="etablissement.telephone" maxlength="40"></label>
+            <label>E-mail<input type="email" name="email" [(ngModel)]="etablissement.email"></label>
+            <label>Site internet<input name="site_web" [(ngModel)]="etablissement.site_web"></label>
+            <label>Devise (slogan)<input name="devise" [(ngModel)]="etablissement.devise" maxlength="180" placeholder="Ex. Travail – Discipline – Réussite"></label>
+            <label>Monnaie<input name="monnaie" [(ngModel)]="etablissement.monnaie" maxlength="10"></label>
+            <label>Seuil de confirmation d’inscription
+              <select name="mode_seuil_paiement" [(ngModel)]="etablissement.mode_seuil_paiement">
+                <option value="aucun">Aucun seuil (confirmation administrative)</option>
+                <option value="paiement_partiel">Au moins un paiement</option>
+                <option value="pourcentage">Pourcentage du montant facturé</option>
+                <option value="montant">Montant minimum payé</option>
+                <option value="integralite">Facture intégralement payée</option>
+              </select>
+            </label>
+            @if (etablissement.mode_seuil_paiement === 'pourcentage' || etablissement.mode_seuil_paiement === 'montant') {
+              <label>{{ etablissement.mode_seuil_paiement === 'pourcentage' ? 'Pourcentage minimum (%)' : 'Montant minimum (FCFA)' }}
+                <input type="number" name="valeur_seuil_paiement" [(ngModel)]="etablissement.valeur_seuil_paiement" min="1" [max]="etablissement.mode_seuil_paiement === 'pourcentage' ? 100 : 1000000000" required>
+              </label>
+            }
+            <label>Expiration des sessions (minutes)
+              <input type="number" name="expiration_session_minutes" [(ngModel)]="etablissement.expiration_session_minutes" min="5" max="43200" required>
+            </label>
+            <label class="span-all">Informations administratives<textarea name="infos_admin" rows="2" [(ngModel)]="etablissement.informations_administratives" placeholder="N° d’agrément, autorisation d’ouverture…"></textarea></label>
+            <label class="span-all">Informations de contact<textarea name="infos_contact" rows="2" [(ngModel)]="etablissement.informations_contact" placeholder="Horaires du secrétariat, boîte postale…"></textarea></label>
+          </fieldset>
+
+          @if (canEditEtablissement) {
+            <div class="form-actions">
+              <button class="primary-button" type="submit" [disabled]="isSaving || !etablissement.nom">
+                <i class="bi bi-save"></i>{{ isSaving ? 'Enregistrement…' : 'Enregistrer' }}
+              </button>
+            </div>
+          } @else {
+            <div class="module-notice">Vous pouvez consulter ces informations ; leur modification est réservée à l’administration.</div>
+          }
+        </form>
+      </section>
+    }
+
+    @if (activeTab === 'annees') {
+      <section class="module-section">
+        @if (canManageYears) {
+          <form class="module-card data-form compact-form" (ngSubmit)="createYear()">
+            <div class="section-heading">
+              <div><h2>Créer une année scolaire</h2><p>Une seule année peut être active. Les années clôturées restent consultables.</p></div>
+              <button type="button" class="secondary-button" (click)="prepareNextYear()" [disabled]="isSaving"><i class="bi bi-calendar-plus"></i> Préparer l’année suivante</button>
+            </div>
+            <div class="form-grid form-grid--three">
+              <label>Année de début<input type="number" name="annee_debut" min="2000" max="2100" [(ngModel)]="yearForm.annee_debut" required></label>
+              <label>Année de fin<input type="number" name="annee_fin" min="2001" max="2101" [(ngModel)]="yearForm.annee_fin" required></label>
+              <label>Description<input name="year_description" [(ngModel)]="yearForm.description"></label>
+            </div>
+            <div class="form-actions">
+              <button class="primary-button" type="submit" [disabled]="isSaving || !yearForm.annee_debut || !yearForm.annee_fin"><i class="bi bi-plus-lg"></i> Créer l’année</button>
+            </div>
+          </form>
+        }
+
+        <section class="module-card">
+          <div class="section-heading"><div><h2>Années scolaires</h2><p>Historique conservé de toutes les années.</p></div></div>
+          <div class="table-wrap">
+            <table class="module-table">
+              <thead><tr><th>Année</th><th>Statut</th><th>Active</th><th>Ouverture</th><th>Clôture</th><th>Actions</th></tr></thead>
+              <tbody>
+                @for (year of years; track year.id) {
+                  <tr>
+                    <td><strong>{{ year.libelle }}</strong><small>{{ year.description || '—' }}</small></td>
+                    <td><span class="status-pill" [attr.data-tone]="yearStatusTone(year.statut)">{{ yearStatusLabel(year.statut) }}</span></td>
+                    <td>@if (year.active) { <span class="status-pill" data-tone="success"><i class="bi bi-star-fill"></i>&nbsp;Active</span> } @else { — }</td>
+                    <td>{{ year.date_ouverture || '—' }}</td>
+                    <td>{{ year.date_cloture || '—' }}</td>
+                    <td class="row-actions">
+                      @if (canManageYears) {
+                        @if (year.statut === 'preparee') {
+                          <button type="button" class="icon-action" title="Ouvrir l’année" (click)="yearAction(year, 'ouvrir')"><i class="bi bi-unlock"></i></button>
+                        }
+                        @if (year.statut === 'ouverte' && !year.active) {
+                          <button type="button" class="icon-action" title="Définir comme active" (click)="yearAction(year, 'activer')"><i class="bi bi-star"></i></button>
+                        }
+                        @if (year.statut === 'ouverte') {
+                          <button type="button" class="icon-action neutral" title="Clôturer l’année" (click)="yearAction(year, 'cloturer')"><i class="bi bi-lock"></i></button>
+                        }
+                        @if (year.statut === 'preparee') {
+                          <button type="button" class="icon-action danger" title="Supprimer" (click)="deleteYear(year)"><i class="bi bi-trash"></i></button>
+                        }
+                      }
+                    </td>
+                  </tr>
+                } @empty {
+                  <tr><td class="empty-row" colspan="6">Aucune année scolaire enregistrée.</td></tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </section>
+    }
+
+    @if (activeTab === 'niveaux') {
+      <section class="module-section">
+        <div class="side-layout">
+          <form class="module-card data-form compact-form" (ngSubmit)="saveLevel()">
+            <div class="section-heading"><div><h2>{{ levelForm.id ? 'Modifier le niveau' : 'Nouveau niveau' }}</h2><p>Ex. 6e, 5e, 3e, Seconde, Terminale.</p></div></div>
+            <label>Code<input name="level_code" [(ngModel)]="levelForm.code" maxlength="30" required></label>
+            <label>Libellé<input name="level_libelle" [(ngModel)]="levelForm.libelle" maxlength="120" required></label>
+            <label>Ordre<input type="number" min="1" max="99" name="level_ordre" [(ngModel)]="levelForm.ordre" required></label>
+            <label>Cycle
+              <select name="level_cycle" [(ngModel)]="levelForm.cycle_id">
+                <option value="">Non précisé</option>
+                @for (cycle of cycles; track cycle.id) { <option [value]="cycle.id">{{ cycle.libelle }}</option> }
+              </select>
+            </label>
+            <label>Palier d’orientation
+              <select name="level_palier" [(ngModel)]="levelForm.palier_orientation">
+                @for (palier of paliers; track palier.value) { <option [value]="palier.value">{{ palier.label }}</option> }
+              </select>
+            </label>
+            <label class="check-row"><input type="checkbox" name="level_actif" [(ngModel)]="levelForm.actif"> Niveau actif</label>
+            <div class="form-actions">
+              @if (levelForm.id) { <button type="button" class="secondary-button" (click)="resetLevel()">Annuler</button> }
+              <button class="primary-button" type="submit" [disabled]="isSaving || !levelForm.code || !levelForm.libelle"><i class="bi bi-save"></i> Enregistrer</button>
+            </div>
+          </form>
+
+          <section class="module-card">
+            <div class="section-heading"><div><h2>Niveaux</h2><p>Rattachez les classes à leur niveau pour les statistiques et l’orientation.</p></div></div>
+            <div class="table-wrap">
+              <table class="module-table">
+                <thead><tr><th>Ordre</th><th>Niveau</th><th>Cycle</th><th>Orientation</th><th>Classes</th><th>Actions</th></tr></thead>
+                <tbody>
+                  @for (level of levels; track level.id) {
+                    <tr [class.is-selected]="selectedLevel?.id === level.id">
+                      <td>{{ level.ordre }}</td>
+                      <td><strong>{{ level.libelle }}</strong><small>{{ level.code }}</small></td>
+                      <td>{{ level.cycle?.libelle || '—' }}</td>
+                      <td>{{ paliersLabel(level.palier_orientation) }}</td>
+                      <td>{{ level.classes_count }}</td>
+                      <td class="row-actions">
+                        <button type="button" class="icon-action" title="Rattacher des classes" (click)="openLevelClasses(level)"><i class="bi bi-diagram-2"></i></button>
+                        <button type="button" class="icon-action neutral" title="Modifier" (click)="editLevel(level)"><i class="bi bi-pencil"></i></button>
+                        <button type="button" class="icon-action danger" title="Supprimer" (click)="deleteLevel(level)"><i class="bi bi-trash"></i></button>
+                      </td>
+                    </tr>
+                  } @empty {
+                    <tr><td class="empty-row" colspan="6">Aucun niveau défini.</td></tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          </section>
+        </div>
+
+        @if (selectedLevel) {
+          <section class="module-card">
+            <div class="section-heading">
+              <div><h2>Classes du niveau {{ selectedLevel.libelle }}</h2><p>Cochez les classes appartenant à ce niveau.</p></div>
+              <div class="inline-form">
+                <select name="level_classes_year" [(ngModel)]="levelClassesYear" (ngModelChange)="loadLevelClasses()">
+                  <option value="">Toutes les années</option>
+                  @for (year of years; track year.id) { <option [value]="year.id">{{ year.libelle }}</option> }
+                </select>
+                <button type="button" class="primary-button" (click)="saveLevelClasses()" [disabled]="isSaving"><i class="bi bi-check2-square"></i> Enregistrer</button>
+              </div>
+            </div>
+            <div class="class-grid">
+              @for (classe of levelClasses; track classe.id) {
+                <label class="class-chip" [class.class-chip--checked]="selectedClassIds.has(classe.id)">
+                  <input type="checkbox" [checked]="selectedClassIds.has(classe.id)" (change)="toggleClass(classe.id, $any($event.target).checked)">
+                  <span><strong>{{ classe.nom }}</strong><small>{{ classe.annee_scolaire?.libelle }} · {{ classe.niveau?.libelle || 'Sans niveau' }}</small></span>
+                </label>
+              } @empty {
+                <p class="empty-row">Aucune classe pour cette sélection.</p>
+              }
+            </div>
+          </section>
+        }
+      </section>
+    }
+
+    @for (type of referenceTypes; track type) {
+      @if ((activeTab === 'cycles' && type === 'cycle') || (activeTab === 'series' && type === 'serie')) {
+        <section class="module-section">
+          <div class="side-layout">
+            <form class="module-card data-form compact-form" (ngSubmit)="saveReference(type)">
+              <div class="section-heading">
+                <div>
+                  <h2>{{ referenceForms[type].id ? 'Modifier' : 'Ajouter' }} {{ type === 'cycle' ? 'un cycle' : 'une série / filière' }}</h2>
+                  <p>{{ type === 'cycle' ? 'Ex. Primaire, Collège, Lycée.' : 'Ex. A, C, D, filière technique.' }}</p>
+                </div>
+              </div>
+              <label>Code<input [name]="type + '_code'" [(ngModel)]="referenceForms[type].code" maxlength="50" required></label>
+              <label>Libellé<input [name]="type + '_libelle'" [(ngModel)]="referenceForms[type].libelle" maxlength="255" required></label>
+              <label>Description<textarea [name]="type + '_description'" rows="2" [(ngModel)]="referenceForms[type].description"></textarea></label>
+              <label class="check-row"><input type="checkbox" [name]="type + '_actif'" [(ngModel)]="referenceForms[type].actif"> Actif</label>
+              <div class="form-actions">
+                @if (referenceForms[type].id) { <button type="button" class="secondary-button" (click)="resetReference(type)">Annuler</button> }
+                <button class="primary-button" type="submit" [disabled]="isSaving || !referenceForms[type].code || !referenceForms[type].libelle"><i class="bi bi-save"></i> Enregistrer</button>
+              </div>
+            </form>
+
+            <section class="module-card">
+              <div class="section-heading"><div><h2>{{ type === 'cycle' ? 'Cycles' : 'Séries / filières' }}</h2><p>Utilisés par les classes, les tarifs et l’orientation.</p></div></div>
+              <div class="table-wrap">
+                <table class="module-table">
+                  <thead><tr><th>Code</th><th>Libellé</th><th>Description</th><th>État</th><th>Actions</th></tr></thead>
+                  <tbody>
+                    @for (item of (type === 'cycle' ? cycles : series); track item.id) {
+                      <tr>
+                        <td><strong>{{ item.code }}</strong></td>
+                        <td>{{ item.libelle }}</td>
+                        <td>{{ item.description || '—' }}</td>
+                        <td><span class="status-pill" [attr.data-tone]="item.actif ? 'success' : 'danger'">{{ item.actif ? 'Actif' : 'Inactif' }}</span></td>
+                        <td class="row-actions">
+                          <button type="button" class="icon-action neutral" title="Modifier" (click)="editReference(type, item)"><i class="bi bi-pencil"></i></button>
+                          <button type="button" class="icon-action danger" title="Supprimer" (click)="deleteReference(type, item)"><i class="bi bi-trash"></i></button>
+                        </td>
+                      </tr>
+                    } @empty {
+                      <tr><td class="empty-row" colspan="5">Aucun élément enregistré.</td></tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          </div>
+        </section>
+      }
+    }
+  }
+</main>

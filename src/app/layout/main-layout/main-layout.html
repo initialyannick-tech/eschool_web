@@ -92,7 +92,7 @@
           <span>Calendrier</span>
         </a>
 
-        <a class="sidebar-nav__link" routerLink="/stats" routerLinkActive="sidebar-nav__link--active">
+        <a class="sidebar-nav__link" *ngxPermissionsOnly="['statistique.consulter', 'statistique.scolaire', 'statistique.financiere', 'rapport.consulter']" routerLink="/stats" routerLinkActive="sidebar-nav__link--active">
           <i class="bi bi-bar-chart"></i>
           <span>
             Statistiques
@@ -109,6 +109,11 @@
         <a class="sidebar-nav__link" *ngxPermissionsOnly="['facture.consulter']" routerLink="/finance" routerLinkActive="sidebar-nav__link--active">
           <i class="bi bi-cash-coin"></i>
           <span>Finances</span>
+        </a>
+
+        <a class="sidebar-nav__link" *ngxPermissionsOnly="['echeancier.management', 'facture.management', 'bourse.management', 'vacation.management', 'vacation.consulter', 'salaire.management', 'salaire.consulter', 'statistique.financiere', 'depense.management']" routerLink="/finance/complements" routerLinkActive="sidebar-nav__link--active">
+          <i class="bi bi-bank"></i>
+          <span>Échéanciers, bourses, paie</span>
         </a>
         <a class="sidebar-nav__link" *ngxPermissionsOnly="['service.management']" routerLink="/departement/list" routerLinkActive="sidebar-nav__link--active">
           <i class="bi bi-building"></i>
@@ -160,6 +165,16 @@
           </span>
         </a>
 
+        <a class="sidebar-nav__link" *ngxPermissionsOnly="['preinscription.management', 'preinscription.consulter', 'inscription.management', 'inscription.consulter', 'reinscription.management', 'carte_scolaire.management']" routerLink="/pedagogie/inscriptions" routerLinkActive="sidebar-nav__link--active">
+          <i class="bi bi-person-plus"></i>
+          <span>Inscriptions</span>
+        </a>
+
+        <a class="sidebar-nav__link" *ngxPermissionsOnly="['discipline.management', 'incident.management', 'observation.management', 'sanction.management', 'convocation.management', 'avertissement.management']" routerLink="/pedagogie/discipline" routerLinkActive="sidebar-nav__link--active">
+          <i class="bi bi-shield-exclamation"></i>
+          <span>Vie scolaire</span>
+        </a>
+
         <a class="sidebar-nav__link" *ngxPermissionsOnly="['classe.management']" routerLink="/pedagogie/list-classe" routerLinkActive="sidebar-nav__link--active">
           <i class="bi bi-building-add"></i>
           <span>
@@ -201,6 +216,21 @@
           <span>Suivi scolaire</span>
         </a>
 
+        <a class="sidebar-nav__link" *ngxPermissionsOnly="['cahier_texte.management', 'cahier_texte.consulter', 'cahier_texte.creer']" routerLink="/pedagogie/cahier-textes" routerLinkActive="sidebar-nav__link--active">
+          <i class="bi bi-journal-text"></i>
+          <span>Cahier de textes</span>
+        </a>
+
+        <a class="sidebar-nav__link" *ngxPermissionsOnly="['examen.management', 'examen.consulter', 'examen_session.management', 'resultat_examen.management', 'resultat_examen.consulter']" routerLink="/pedagogie/examens" routerLinkActive="sidebar-nav__link--active">
+          <i class="bi bi-journal-bookmark"></i>
+          <span>Examens</span>
+        </a>
+
+        <a class="sidebar-nav__link" *ngxPermissionsOnly="['orientation.management', 'orientation.5e', 'orientation.3e', 'orientation.terminale', 'orientation.valider', 'reorientation.management', 'espace_parent.consulter', 'espace_eleve.consulter']" routerLink="/orientation" routerLinkActive="sidebar-nav__link--active">
+          <i class="bi bi-signpost-split"></i>
+          <span>Orientation</span>
+        </a>
+
         <a class="sidebar-nav__link" *ngxPermissionsOnly="['role.management']" routerLink="/admin/roles" routerLinkActive="sidebar-nav__link--active">
           <i class="bi bi-shield-check"></i>
           <span>Gestion Rôles</span>
@@ -221,6 +251,16 @@
         <a class="sidebar-nav__link" routerLink="/settings" routerLinkActive="sidebar-nav__link--active">
           <i class="bi bi-gear"></i>
           <span>Paramètres</span>
+        </a>
+
+        <a class="sidebar-nav__link" *ngxPermissionsOnly="['audit.consulter']" routerLink="/admin/journal" routerLinkActive="sidebar-nav__link--active">
+          <i class="bi bi-activity"></i>
+          <span>Journal d'activité</span>
+        </a>
+
+        <a class="sidebar-nav__link" *ngxPermissionsOnly="['sauvegarde.management', 'setting.management']" routerLink="/admin/sauvegardes" routerLinkActive="sidebar-nav__link--active">
+          <i class="bi bi-hdd-stack"></i>
+          <span>Sauvegardes</span>
         </a>
       </div>
     </nav>

@@ -13,7 +13,7 @@ export class CookieService {
     if (isPlatformBrowser(this.platformId)) {
       const serializedValue = typeof value === 'string' ? value : JSON.stringify(value);
       const date = new Date();
-      date.setTime(date.getTime() + (days * 12 * 60 * 60 * 1000));
+      date.setTime(date.getTime() + (days * 24 * 60 * 60 * 1000));
       const expires = "expires=" + date.toUTCString();
       document.cookie = `${name}=${serializedValue};${expires};path=/`;
     }

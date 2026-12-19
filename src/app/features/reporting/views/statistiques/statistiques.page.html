@@ -1,0 +1,228 @@
+<app-page-header [backBtn]="true" [titre]="'Statistiques'" [logo]="'assets/img/eschool_logo.png'"></app-page-header>
+
+<main class="module-page">
+  <header class="module-heading">
+    <div>
+      <h1>Statistiques et rapports</h1>
+      <p>Effectifs, résultats, assiduité, finances, rapports et exports PDF, Excel ou CSV.</p>
+    </div>
+    <button class="refresh-button" type="button" (click)="loadAll()" [disabled]="isLoading"><i class="bi bi-arrow-clockwise"></i> Actualiser</button>
+  </header>
+
+  @if (errorMessage) {
+    <div class="feedback feedback--error" role="alert"><i class="bi bi-exclamation-circle"></i>{{ errorMessage }}</div>
+  }
+
+  <nav class="module-tabs" aria-label="Rubriques statistiques">
+    @for (tab of visibleTabs; track tab) {
+      <button type="button" [class.active]="activeTab === tab" (click)="selectTab(tab)">
+        @switch (tab) {
+          @case ('scolaires') { <i class="bi bi-mortarboard"></i> Statistiques scolaires }
+          @case ('financieres') { <i class="bi bi-graph-up-arrow"></i> Statistiques financières }
+          @case ('rapports') { <i class="bi bi-file-earmark-bar-graph"></i> Rapports et exports }
+        }
+      </button>
+    }
+  </nav>
+
+  @if (isLoading) {
+    <section class="module-card loading-state"><span class="loading-spinner"></span> Calcul des statistiques…</section>
+  } @else if (!visibleTabs.length) {
+    <section class="module-card empty-row">Aucune statistique n’est accessible avec votre profil.</section>
+  } @else {
+    @if (activeTab !== 'rapports') {
+      <form class="filters-bar" (ngSubmit)="loadStats()">
+        <label>Année scolaire
+          <select name="f_year" [(ngModel)]="filters.annee_scolaire_id" (ngModelChange)="filters.classe_id = ''; loadStats()">
+            @for (year of references.annees_scolaires; track year.id) { <option [value]="year.id">{{ year.libelle }}</option> }
+          </select>
+        </label>
+        @if (activeTab === 'scolaires') {
+          <label>Classe (résultats et assiduité)
+            <select name="f_classe" [(ngModel)]="filters.classe_id" (ngModelChange)="loadStats()">
+              <option value="">Toutes</option>
+              @for (classe of classesForYear(filters.annee_scolaire_id); track classe.id) { <option [value]="classe.id">{{ classe.nom }}</option> }
+            </select>
+          </label>
+        }
+      </form>
+    }
+
+    @if (activeTab === 'scolaires' && school) {
+      <section class="module-section">
+        <div class="summary-grid summary-grid--four">
+          <article class="summary-card"><span class="summary-card__icon summary-card__icon--green"><i class="bi bi-people"></i></span><div><small>Effectif global</small><strong>{{ school.effectifs.global.total }}</strong></div></article>
+          <article class="summary-card"><span class="summary-card__icon summary-card__icon--gold"><i class="bi bi-gender-female"></i></span><div><small>Filles</small><strong>{{ school.effectifs.global.filles }} ({{ percent(school.effectifs.global.filles, school.effectifs.global.total) }} %)</strong></div></article>
+          <article class="summary-card"><span class="summary-card__icon summary-card__icon--blue"><i class="bi bi-gender-male"></i></span><div><small>Garçons</small><strong>{{ school.effectifs.global.garcons }} ({{ percent(school.effectifs.global.garcons, school.effectifs.global.total) }} %)</strong></div></article>
+          <article class="summary-card"><span class="summary-card__icon summary-card__icon--orange"><i class="bi bi-arrow-repeat"></i></span><div><small>Inscriptions / réinscriptions</small><strong>{{ school.effectifs.inscriptions }} / {{ school.effectifs.reinscriptions }}</strong></div></article>
+        </div>
+
+        <div class="two-columns">
+          <section class="module-card">
+            <div class="section-heading"><div><h3>Effectifs par niveau</h3></div><div class="legend"><span class="legend__in"></span> Filles <span class="legend__gold"></span> Garçons</div></div>
+            <div class="bar-list">
+              @for (niveau of school.effectifs.par_niveau; track niveau.niveau) {
+                <div class="bar-list__row stacked">
+                  <span>{{ niveau.niveau }}</span>
+                  <div class="bar-list__track stacked__track">
+                    <div class="bar-list__fill" [style.width.%]="percent(niveau.filles, maxOf(school.effectifs.par_niveau, 'total'))"></div>
+                    <div class="bar-list__fill bar-list__fill--gold" [style.width.%]="percent(niveau.garcons, maxOf(school.effectifs.par_niveau, 'total'))"></div>
+                  </div>
+                  <span class="bar-list__value">{{ niveau.total }}</span>
+                </div>
+              } @empty { <p class="empty-row">Aucune inscription.</p> }
+            </div>
+          </section>
+          <section class="module-card">
+            <div class="section-heading"><div><h3>Résultats</h3><p>Dernier bulletin de chaque élève ({{ school.resultats.eleves_evalues }} élève(s) évalué(s)).</p></div></div>
+            <dl class="detail-list">
+              <div><dt>Moyenne générale</dt><dd>{{ formatNumber(school.resultats.moyenne_generale) }}</dd></div>
+              <div><dt>Taux de réussite (≥ 10)</dt><dd>{{ rate(school.resultats.taux_reussite) }}</dd></div>
+              <div><dt>Taux d’échec</dt><dd>{{ rate(school.resultats.taux_echec) }}</dd></div>
+              <div><dt>Taux de passage</dt><dd>{{ rate(school.resultats.taux_passage) }}</dd></div>
+              <div><dt>Taux de redoublement</dt><dd>{{ rate(school.resultats.taux_redoublement) }}</dd></div>
+            </dl>
+          </section>
+        </div>
+
+        <div class="two-columns">
+          <section class="module-card">
+            <div class="section-heading"><div><h3>Réussite par matière</h3></div></div>
+            <div class="bar-list">
+              @for (matiere of school.resultats.par_matiere; track matiere.matiere) {
+                <div class="bar-list__row"><span>{{ matiere.matiere }}</span><div class="bar-list__track"><div class="bar-list__fill" [class.bar-list__fill--red]="(matiere.taux_reussite ?? 0) < 50" [style.width.%]="matiere.taux_reussite ?? 0"></div></div><span class="bar-list__value">{{ rate(matiere.taux_reussite) }}</span></div>
+              } @empty { <p class="empty-row">Aucun bulletin généré.</p> }
+            </div>
+          </section>
+          <section class="module-card">
+            <div class="section-heading">
+              <div><h3>Assiduité</h3><p>{{ school.assiduite.absences }} absence(s) ({{ school.assiduite.absences_non_justifiees }} non justifiée(s)), {{ school.assiduite.retards }} retard(s) — absentéisme {{ rate(school.assiduite.taux_absenteisme) }}</p></div>
+              <div class="legend"><span class="legend__out"></span> Absences <span class="legend__gold"></span> Retards</div>
+            </div>
+            <div class="columns-chart">
+              @for (point of school.assiduite.evolution; track point.mois) {
+                <div class="columns-chart__col" [title]="point.mois + ' : ' + point.absences + ' absence(s), ' + point.retards + ' retard(s)'">
+                  <div class="columns-chart__bars">
+                    <span class="columns-chart__out" [style.height.%]="point.absences * 100 / maxOf(school.assiduite.evolution, 'absences', 'retards')"></span>
+                    <span class="columns-chart__gold" [style.height.%]="point.retards * 100 / maxOf(school.assiduite.evolution, 'absences', 'retards')"></span>
+                  </div>
+                  <small>{{ point.mois + '-01' | date:'MMM' }}</small>
+                </div>
+              } @empty { <p class="empty-row">Aucun appel enregistré.</p> }
+            </div>
+          </section>
+        </div>
+
+        <section class="module-card">
+          <div class="section-heading"><div><h3>Effectifs par classe</h3></div></div>
+          <div class="table-wrap">
+            <table class="module-table">
+              <thead><tr><th>Classe</th><th class="numeric">Effectif</th><th class="numeric">Capacité</th><th class="numeric">Filles</th><th class="numeric">Garçons</th><th>Remplissage</th></tr></thead>
+              <tbody>
+                @for (classe of school.effectifs.par_classe; track classe.classe) {
+                  <tr>
+                    <td><strong>{{ classe.classe }}</strong></td><td class="numeric">{{ classe.total }}</td><td class="numeric">{{ classe.capacite }}</td><td class="numeric">{{ classe.filles }}</td><td class="numeric">{{ classe.garcons }}</td>
+                    <td class="fill-cell"><div class="bar-list__track"><div class="bar-list__fill" [style.width.%]="percent(classe.total, classe.capacite)"></div></div><small>{{ percent(classe.total, classe.capacite) }} %</small></td>
+                  </tr>
+                } @empty { <tr><td class="empty-row" colspan="6">Aucune classe avec des inscrits.</td></tr> }
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </section>
+    }
+
+    @if (activeTab === 'financieres' && finance) {
+      <section class="module-section">
+        <div class="summary-grid">
+          <article class="summary-card"><span class="summary-card__icon summary-card__icon--green"><i class="bi bi-receipt"></i></span><div><small>Total facturé</small><strong>{{ formatMoney(finance.total_facture) }} FCFA</strong></div></article>
+          <article class="summary-card"><span class="summary-card__icon summary-card__icon--gold"><i class="bi bi-cash-stack"></i></span><div><small>Total encaissé</small><strong>{{ formatMoney(finance.total_encaisse) }} FCFA</strong></div></article>
+          <article class="summary-card"><span class="summary-card__icon summary-card__icon--orange"><i class="bi bi-hourglass-split"></i></span><div><small>Total restant</small><strong>{{ formatMoney(finance.total_restant) }} FCFA</strong></div></article>
+          <article class="summary-card"><span class="summary-card__icon summary-card__icon--red"><i class="bi bi-exclamation-circle"></i></span><div><small>Impayés</small><strong>{{ finance.impayes }} facture(s) · {{ formatMoney(finance.montant_impayes) }}</strong></div></article>
+          <article class="summary-card"><span class="summary-card__icon summary-card__icon--red"><i class="bi bi-wallet"></i></span><div><small>Total dépenses</small><strong>{{ formatMoney(finance.total_depenses) }} FCFA</strong></div></article>
+          <article class="summary-card"><span class="summary-card__icon summary-card__icon--green"><i class="bi bi-wallet2"></i></span><div><small>Solde</small><strong>{{ formatMoney(finance.solde) }} FCFA</strong></div></article>
+        </div>
+        <section class="module-card">
+          <div class="section-heading"><div><h3>Taux de recouvrement : {{ rate(finance.taux_recouvrement) }}</h3><p>Encaissé / facturé pour l’année {{ finance.annee_scolaire.libelle }}.</p></div></div>
+          <div class="bar-list__track recovery"><div class="bar-list__fill" [style.width.%]="finance.taux_recouvrement ?? 0"></div></div>
+        </section>
+        <section class="module-card">
+          <div class="section-heading"><div><h3>Évolution des recettes</h3><p>Encaissements mensuels sur les factures de l’année.</p></div></div>
+          <div class="columns-chart">
+            @for (point of finance.evolution_recettes; track point.mois) {
+              <div class="columns-chart__col" [title]="point.mois + ' : ' + formatMoney(point.montant) + ' FCFA'">
+                <div class="columns-chart__bars"><span class="columns-chart__in wide" [style.height.%]="point.montant * 100 / maxOf(finance.evolution_recettes, 'montant')"></span></div>
+                <small>{{ point.mois + '-01' | date:'MMM yy' }}</small>
+              </div>
+            } @empty { <p class="empty-row">Aucun encaissement.</p> }
+          </div>
+        </section>
+      </section>
+    }
+
+    @if (activeTab === 'rapports') {
+      <div class="side-layout">
+        <section class="module-card">
+          <div class="section-heading"><div><h3>Rapports disponibles</h3><p>Selon vos permissions.</p></div></div>
+          @for (group of reportGroups; track group.groupe) {
+            <h4 class="group-title">{{ group.groupe }}</h4>
+            <ul class="report-list">
+              @for (rapport of group.rapports; track rapport.code) {
+                <li [class.active]="selectedReport?.code === rapport.code" (click)="selectReport(rapport)"><i class="bi bi-file-earmark-text"></i> {{ rapport.titre }}</li>
+              }
+            </ul>
+          }
+        </section>
+
+        <section class="module-card">
+          @if (!selectedReport) {
+            <div class="empty-row">Choisissez un rapport à générer.</div>
+          } @else {
+            <div class="section-heading">
+              <div><h3>{{ selectedReport.titre }}</h3><p>Aperçu puis export PDF, Excel ou CSV.</p></div>
+            </div>
+            <form class="filters-bar" (ngSubmit)="previewReport()">
+              @if (hasFilter('annee_scolaire_id')) {
+                <label>Année
+                  <select name="r_year" [(ngModel)]="reportFilters.annee_scolaire_id" (ngModelChange)="reportFilters.classe_id = ''">
+                    <option value="">Toutes</option>
+                    @for (year of references.annees_scolaires; track year.id) { <option [value]="year.id">{{ year.libelle }}</option> }
+                  </select>
+                </label>
+              }
+              @if (hasFilter('classe_id')) {
+                <label>Classe
+                  <select name="r_classe" [(ngModel)]="reportFilters.classe_id">
+                    <option value="">Toutes</option>
+                    @for (classe of classesForYear(reportFilters.annee_scolaire_id); track classe.id) { <option [value]="classe.id">{{ classe.nom }}</option> }
+                  </select>
+                </label>
+              }
+              @if (hasFilter('date_debut')) { <label>Du<input type="date" name="r_debut" [(ngModel)]="reportFilters.date_debut"></label> }
+              @if (hasFilter('date_fin')) { <label>Au<input type="date" name="r_fin" [(ngModel)]="reportFilters.date_fin"></label> }
+              <button type="submit" class="primary-button"><i class="bi bi-eye"></i> Aperçu</button>
+            </form>
+            <div class="export-bar">
+              <button type="button" class="secondary-button" (click)="printReport()" [disabled]="!canExport('pdf')" [title]="canExport('pdf') ? '' : 'Permission d’export PDF requise'"><i class="bi bi-filetype-pdf"></i> PDF</button>
+              <button type="button" class="secondary-button" (click)="exportReport('excel')" [disabled]="!canExport('excel')" [title]="canExport('excel') ? '' : 'Permission d’export Excel requise'"><i class="bi bi-file-earmark-spreadsheet"></i> Excel</button>
+              <button type="button" class="secondary-button" (click)="exportReport('csv')" [disabled]="!canExport('csv')" [title]="canExport('csv') ? '' : 'Permission d’export CSV requise'"><i class="bi bi-filetype-csv"></i> CSV</button>
+            </div>
+            @if (preview) {
+              <p class="preview-meta">{{ preview.total }} ligne(s) {{ preview.sous_titre ? '· ' + preview.sous_titre : '' }}{{ preview.total > 200 ? ' · 200 premières affichées' : '' }}</p>
+              <div class="table-wrap">
+                <table class="module-table">
+                  <thead><tr>@for (col of preview.colonnes; track $index) { <th>{{ col }}</th> }</tr></thead>
+                  <tbody>
+                    @for (ligne of preview.lignes.slice(0, 200); track $index) {
+                      <tr>@for (value of ligne; track $index) { <td>{{ cell(value) }}</td> }</tr>
+                    } @empty { <tr><td class="empty-row" [attr.colspan]="preview.colonnes.length">Aucune donnée.</td></tr> }
+                  </tbody>
+                </table>
+              </div>
+            }
+          }
+        </section>
+      </div>
+    }
+  }
+</main>

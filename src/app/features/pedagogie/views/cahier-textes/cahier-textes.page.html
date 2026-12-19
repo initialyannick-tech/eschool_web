@@ -1,0 +1,197 @@
+<app-page-header [backBtn]="true" [titre]="'Cahier de textes'" [logo]="'assets/img/eschool_logo.png'"></app-page-header>
+
+<main class="module-page">
+  <header class="module-heading">
+    <div>
+      <h1>Cahier de textes</h1>
+      <p>Contenu des séances, objectifs, devoirs et exercices ; suivi de l’avancement des programmes par la direction.</p>
+    </div>
+    <button class="refresh-button" type="button" (click)="loadAll()" [disabled]="isLoading">
+      <i class="bi bi-arrow-clockwise"></i> Actualiser
+    </button>
+  </header>
+
+  @if (errorMessage) {
+    <div class="feedback feedback--error" role="alert"><i class="bi bi-exclamation-circle"></i>{{ errorMessage }}</div>
+  }
+  @if (successMessage) {
+    <div class="feedback feedback--success" role="status"><i class="bi bi-check-circle"></i>{{ successMessage }}</div>
+  }
+
+  <nav class="module-tabs" aria-label="Rubriques du cahier de textes">
+    @for (tab of visibleTabs; track tab) {
+      <button type="button" [class.active]="activeTab === tab" (click)="selectTab(tab)">
+        @switch (tab) {
+          @case ('seances') { <i class="bi bi-journal-text"></i> Séances }
+          @case ('saisie') { <i class="bi bi-pencil-square"></i> {{ form.id ? 'Modifier la séance' : 'Nouvelle séance' }} }
+          @case ('avancement') { <i class="bi bi-graph-up"></i> Avancement des programmes }
+        }
+      </button>
+    }
+  </nav>
+
+  @if (isLoading) {
+    <section class="module-card loading-state"><span class="loading-spinner"></span> Chargement du cahier de textes…</section>
+  } @else {
+    @if (activeTab === 'seances') {
+      <section class="module-card">
+        <form class="filters-bar" (ngSubmit)="loadEntries(1)">
+          <label>Année
+            <select name="f_year" [(ngModel)]="filters.annee_scolaire_id" (ngModelChange)="filters.classe_id = ''; loadEntries(1)">
+              <option value="">Toutes</option>
+              @for (year of references.annees_scolaires; track year.id) { <option [value]="year.id">{{ year.libelle }}</option> }
+            </select>
+          </label>
+          <label>Classe
+            <select name="f_classe" [(ngModel)]="filters.classe_id" (ngModelChange)="loadEntries(1)">
+              <option value="">Toutes</option>
+              @for (classe of classesForYear(filters.annee_scolaire_id); track classe.id) { <option [value]="classe.id">{{ classe.nom }}</option> }
+            </select>
+          </label>
+          <label>Matière
+            <select name="f_matiere" [(ngModel)]="filters.matiere_id" (ngModelChange)="loadEntries(1)">
+              <option value="">Toutes</option>
+              @for (matiere of references.matieres; track matiere.id) { <option [value]="matiere.id">{{ matiere.libelle }}</option> }
+            </select>
+          </label>
+          <label>Du<input type="date" name="f_debut" [(ngModel)]="filters.date_debut" (change)="loadEntries(1)"></label>
+          <label>Au<input type="date" name="f_fin" [(ngModel)]="filters.date_fin" (change)="loadEntries(1)"></label>
+          <label class="check-row"><input type="checkbox" name="f_vises" [(ngModel)]="filters.non_vises" (ngModelChange)="loadEntries(1)"> Non visées</label>
+        </form>
+
+        <div class="table-wrap">
+          <table class="module-table">
+            <thead><tr><th>Séance</th><th>Classe / matière</th><th>Chapitre</th><th>Devoirs</th><th>Visa</th><th>Actions</th></tr></thead>
+            <tbody>
+              @for (entry of entries; track entry.id) {
+                <tr [class.is-selected]="expandedId === entry.id">
+                  <td><strong>{{ entry.date_seance | date:'EEE dd/MM/yyyy' }}</strong><small>{{ entry.heure_debut || '' }} {{ entry.heure_fin ? '– ' + entry.heure_fin : '' }} · {{ entry.enseignant }}</small></td>
+                  <td>{{ entry.classe }}<small>{{ entry.matiere }}</small></td>
+                  <td><strong>{{ entry.chapitre }}</strong><small>{{ entry.theme || '' }}</small></td>
+                  <td>{{ entry.devoirs || '—' }}@if (entry.date_remise_devoirs) { <small>Pour le {{ entry.date_remise_devoirs | date:'dd/MM/yyyy' }}</small> }</td>
+                  <td>
+                    @if (entry.vise) { <span class="status-pill" data-tone="success"><i class="bi bi-patch-check"></i>&nbsp;Visée</span><small>{{ entry.viseur }}</small> }
+                    @else { <span class="status-pill" data-tone="warning">En attente</span> }
+                  </td>
+                  <td class="row-actions">
+                    <button type="button" class="icon-action neutral" title="Détail" (click)="toggle(entry)"><i class="bi bi-card-text"></i></button>
+                    @if (references.peut_saisir && entry.modifiable) {
+                      <button type="button" class="icon-action neutral" title="Modifier" (click)="edit(entry)"><i class="bi bi-pencil"></i></button>
+                      <button type="button" class="icon-action danger" title="Supprimer" (click)="remove(entry)"><i class="bi bi-trash"></i></button>
+                    }
+                    @if (references.peut_viser && !entry.vise) {
+                      <button type="button" class="icon-action" title="Viser" (click)="sign(entry)"><i class="bi bi-patch-check"></i></button>
+                    }
+                  </td>
+                </tr>
+                @if (expandedId === entry.id) {
+                  <tr class="details-row">
+                    <td colspan="6">
+                      <div class="entry-details">
+                        <div><h4>Contenu du cours</h4><p>{{ entry.contenu }}</p></div>
+                        @if (entry.objectifs) { <div><h4>Objectifs</h4><p>{{ entry.objectifs }}</p></div> }
+                        @if (entry.exercices) { <div><h4>Exercices</h4><p>{{ entry.exercices }}</p></div> }
+                        @if (entry.observations) { <div><h4>Observations</h4><p>{{ entry.observations }}</p></div> }
+                        @if (entry.commentaire_direction) { <div><h4>Commentaire de la direction</h4><p>{{ entry.commentaire_direction }}</p></div> }
+                      </div>
+                    </td>
+                  </tr>
+                }
+              } @empty {
+                <tr><td class="empty-row" colspan="6">Aucune séance enregistrée pour ces critères.</td></tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        <div class="pager">
+          <span>{{ meta.total }} séance(s)</span>
+          <button type="button" class="secondary-button" [disabled]="meta.current_page <= 1" (click)="loadEntries(meta.current_page - 1)"><i class="bi bi-chevron-left"></i></button>
+          <button type="button" class="secondary-button" [disabled]="meta.current_page >= meta.last_page" (click)="loadEntries(meta.current_page + 1)"><i class="bi bi-chevron-right"></i></button>
+        </div>
+      </section>
+    }
+
+    @if (activeTab === 'saisie') {
+      <form class="module-card data-form" (ngSubmit)="save()">
+        <div class="section-heading"><div><h2>{{ form.id ? 'Modifier la séance' : 'Renseigner une séance' }}</h2><p>Choisissez un créneau de votre emploi du temps pour préremplir la classe, la matière et l’horaire.</p></div></div>
+        @if (!form.id && references.creneaux.length) {
+          <label>Créneau de l’emploi du temps
+            <select name="slot" [(ngModel)]="selectedSlotId" (ngModelChange)="applySlot()">
+              <option value="">Sélectionner un créneau</option>
+              @for (slot of references.creneaux; track slot.id) { <option [value]="slot.id">{{ dayLabel(slot.jour_semaine) }} {{ slot.heure_debut }}–{{ slot.heure_fin }} · {{ slot.classe }} · {{ slot.matiere }}</option> }
+            </select>
+          </label>
+        }
+        <div class="form-grid form-grid--three">
+          <label>Classe
+            <select name="classe" [(ngModel)]="form.classe_id" required>
+              <option value="">Sélectionner</option>
+              @for (classe of references.classes; track classe.id) { <option [value]="classe.id">{{ classe.nom }}</option> }
+            </select>
+          </label>
+          <label>Matière
+            <select name="matiere" [(ngModel)]="form.matiere_id" required>
+              <option value="">Sélectionner</option>
+              @for (matiere of references.matieres; track matiere.id) { <option [value]="matiere.id">{{ matiere.libelle }}</option> }
+            </select>
+          </label>
+          <label>Date<input type="date" name="date" [(ngModel)]="form.date_seance" [max]="today()" required></label>
+          <label>Début<input type="time" name="debut" [(ngModel)]="form.heure_debut"></label>
+          <label>Fin<input type="time" name="fin" [(ngModel)]="form.heure_fin"></label>
+          <label>Thème<input name="theme" [(ngModel)]="form.theme" maxlength="180"></label>
+          <label class="span-all">Chapitre<input name="chapitre" [(ngModel)]="form.chapitre" maxlength="180" required></label>
+          <label class="span-all">Contenu du cours<textarea name="contenu" rows="4" [(ngModel)]="form.contenu" required></textarea></label>
+          <label class="span-all">Objectifs<textarea name="objectifs" rows="2" [(ngModel)]="form.objectifs"></textarea></label>
+          <label>Devoirs<textarea name="devoirs" rows="2" [(ngModel)]="form.devoirs"></textarea></label>
+          <label>À rendre le<input type="date" name="remise" [(ngModel)]="form.date_remise_devoirs"></label>
+          <label>Exercices<textarea name="exercices" rows="2" [(ngModel)]="form.exercices"></textarea></label>
+          <label class="span-all">Observations<textarea name="observations" rows="2" [(ngModel)]="form.observations"></textarea></label>
+        </div>
+        <div class="form-actions">
+          @if (form.id) { <button type="button" class="secondary-button" (click)="resetForm(); selectTab('seances')">Annuler</button> }
+          <button type="submit" class="primary-button" [disabled]="isSaving || !form.classe_id || !form.matiere_id || !form.chapitre || !form.contenu"><i class="bi bi-save"></i> Enregistrer la séance</button>
+        </div>
+      </form>
+    }
+
+    @if (activeTab === 'avancement') {
+      <section class="module-card">
+        <div class="section-heading">
+          <div><h2>Avancement des programmes</h2><p>Séances renseignées comparées aux séances prévues par l’emploi du temps ({{ progress.semaines_ecoulees }} semaine(s) écoulée(s)).</p></div>
+          <div class="inline-form">
+            <select name="p_year" [(ngModel)]="progressYear" (ngModelChange)="progressClass = ''; loadProgress()">
+              @for (year of references.annees_scolaires; track year.id) { <option [value]="year.id">{{ year.libelle }}</option> }
+            </select>
+            <select name="p_class" [(ngModel)]="progressClass" (ngModelChange)="loadProgress()">
+              <option value="">Toutes les classes</option>
+              @for (classe of classesForYear(progressYear); track classe.id) { <option [value]="classe.id">{{ classe.nom }}</option> }
+            </select>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table class="module-table">
+            <thead><tr><th>Classe</th><th>Matière</th><th>Enseignant</th><th>Réalisées / prévues</th><th>Avancement</th><th>Dernier chapitre</th><th>Non visées</th></tr></thead>
+            <tbody>
+              @for (ligne of progress.lignes; track $index) {
+                <tr>
+                  <td><strong>{{ ligne.classe }}</strong></td>
+                  <td>{{ ligne.matiere }}<small>{{ ligne.creneaux_semaine }} créneau(x) / semaine</small></td>
+                  <td>{{ ligne.enseignant || '—' }}</td>
+                  <td>{{ ligne.seances_realisees }} / {{ ligne.seances_prevues }}</td>
+                  <td class="progress-cell">
+                    <div class="bar-list__track"><div class="bar-list__fill" [ngClass]="progressTone(ligne.taux)" [style.width.%]="ligne.taux ?? 0"></div></div>
+                    <small>{{ ligne.taux === null ? '—' : ligne.taux + ' %' }}</small>
+                  </td>
+                  <td>{{ ligne.dernier_chapitre || '—' }}<small>{{ ligne.derniere_seance | date:'dd/MM/yyyy' }}</small></td>
+                  <td>{{ ligne.non_visees }}</td>
+                </tr>
+              } @empty {
+                <tr><td class="empty-row" colspan="7">Aucun créneau d’emploi du temps pour cette sélection.</td></tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </section>
+    }
+  }
+</main>

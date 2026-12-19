@@ -1,0 +1,185 @@
+<app-page-header [backBtn]="true" [titre]="'Vie scolaire'" [logo]="'assets/img/eschool_logo.png'"></app-page-header>
+
+<main class="module-page">
+  <header class="module-heading">
+    <div>
+      <h1>Suivi disciplinaire</h1>
+      <p>Incidents, observations, sanctions, convocations et décisions, rattachés au dossier de chaque élève.</p>
+    </div>
+    <button class="refresh-button" type="button" (click)="loadAll()" [disabled]="isLoading">
+      <i class="bi bi-arrow-clockwise"></i> Actualiser
+    </button>
+  </header>
+
+  @if (errorMessage) {
+    <div class="feedback feedback--error" role="alert"><i class="bi bi-exclamation-circle"></i>{{ errorMessage }}</div>
+  }
+  @if (successMessage) {
+    <div class="feedback feedback--success" role="status"><i class="bi bi-check-circle"></i>{{ successMessage }}</div>
+  }
+
+  <nav class="module-tabs" aria-label="Rubriques du suivi disciplinaire">
+    @for (tab of visibleTabs; track tab) {
+      <button type="button" [class.active]="activeTab === tab" (click)="selectTab(tab)">
+        @switch (tab) {
+          @case ('journal') { <i class="bi bi-list-ul"></i> Registre }
+          @case ('nouveau') { <i class="bi bi-plus-circle"></i> Nouvel événement }
+        }
+      </button>
+    }
+  </nav>
+
+  @if (isLoading) {
+    <section class="module-card loading-state"><span class="loading-spinner"></span> Chargement du suivi disciplinaire…</section>
+  } @else {
+    @if (activeTab === 'journal') {
+      <section class="module-section">
+        <div class="type-grid">
+          @for (type of references.types; track type.code) {
+            <button type="button" class="type-card" [class.type-card--active]="filters.type === type.code" (click)="filterType(type.code)">
+              <i class="bi" [ngClass]="typeIcons[type.code]"></i>
+              <strong>{{ compteurs[type.code] || 0 }}</strong>
+              <span>{{ type.libelle }}</span>
+            </button>
+          }
+        </div>
+
+        <section class="module-card">
+          <form class="filters-bar" (ngSubmit)="loadEvents(1)">
+            <label>Année scolaire
+              <select name="f_year" [(ngModel)]="filters.annee_scolaire_id" (ngModelChange)="filters.classe_id = ''; loadEvents(1)">
+                <option value="">Toutes</option>
+                @for (year of references.annees_scolaires; track year.id) { <option [value]="year.id">{{ year.libelle }}</option> }
+              </select>
+            </label>
+            <label>Classe
+              <select name="f_classe" [(ngModel)]="filters.classe_id" (ngModelChange)="loadEvents(1)">
+                <option value="">Toutes</option>
+                @for (classe of classesForYear(); track classe.id) { <option [value]="classe.id">{{ classe.nom }}</option> }
+              </select>
+            </label>
+            <label>Élève
+              <select name="f_eleve" [(ngModel)]="filters.eleve_id" (ngModelChange)="loadEvents(1)">
+                <option value="">Tous</option>
+                @for (eleve of references.eleves; track eleve.id) { <option [value]="eleve.id">{{ eleve.nom }} {{ eleve.prenom }}</option> }
+              </select>
+            </label>
+            <label>Statut
+              <select name="f_statut" [(ngModel)]="filters.statut" (ngModelChange)="loadEvents(1)">
+                <option value="">Tous</option><option value="ouvert">Ouvert</option><option value="clos">Clos</option>
+              </select>
+            </label>
+          </form>
+
+          <div class="table-wrap">
+            <table class="module-table">
+              <thead><tr><th>Date</th><th>Élève</th><th>Type</th><th>Objet</th><th>Statut</th><th>Actions</th></tr></thead>
+              <tbody>
+                @for (event of events; track event.id) {
+                  <tr [class.is-selected]="expandedId === event.id">
+                    <td><strong>{{ event.date_evenement | date:'dd/MM/yyyy' }}</strong><small>{{ event.auteur }}</small></td>
+                    <td>{{ event.eleve?.nom }}<small>{{ event.eleve?.matricule }} · {{ event.classe || '—' }}</small></td>
+                    <td>
+                      <span class="status-pill" [attr.data-tone]="typeTone(event.type)">{{ event.type_libelle }}</span>
+                      @if (event.sanction_libelle) { <small>{{ event.sanction_libelle }}</small> }
+                    </td>
+                    <td>{{ event.titre }}
+                      @if (event.date_convocation) { <small>Convocation : {{ event.date_convocation }} {{ event.lieu ? '· ' + event.lieu : '' }}</small> }
+                      @if (event.date_debut) { <small>Du {{ event.date_debut | date:'dd/MM/yyyy' }} au {{ event.date_fin | date:'dd/MM/yyyy' }}</small> }
+                    </td>
+                    <td>
+                      <span class="status-pill" [attr.data-tone]="event.statut === 'clos' ? 'success' : 'warning'">{{ event.statut === 'clos' ? 'Clos' : 'Ouvert' }}</span>
+                      @if (event.parent_notifie) { <small><i class="bi bi-bell"></i> Parent notifié</small> }
+                    </td>
+                    <td class="row-actions">
+                      <button type="button" class="icon-action neutral" title="Détail" (click)="toggle(event)"><i class="bi bi-card-text"></i></button>
+                      @if (canAct(event) && event.statut === 'ouvert') {
+                        <button type="button" class="icon-action" title="Clôturer" (click)="close(event)"><i class="bi bi-check2-circle"></i></button>
+                      }
+                      @if (canAct(event) && !event.parent_notifie) {
+                        <button type="button" class="icon-action" title="Notifier les responsables" (click)="notify(event)"><i class="bi bi-bell"></i></button>
+                      }
+                    </td>
+                  </tr>
+                  @if (expandedId === event.id) {
+                    <tr class="details-row">
+                      <td colspan="6">
+                        <dl class="detail-list">
+                          <div><dt>Description</dt><dd>{{ event.description || '—' }}</dd></div>
+                          <div><dt>Gravité</dt><dd>{{ event.gravite || '—' }}</dd></div>
+                          <div><dt>Décision</dt><dd>{{ event.decision || '—' }}</dd></div>
+                          <div><dt>Statut de l’élève</dt><dd>{{ event.eleve?.statut }}</dd></div>
+                        </dl>
+                      </td>
+                    </tr>
+                  }
+                } @empty {
+                  <tr><td class="empty-row" colspan="6">Aucun événement disciplinaire pour ces critères.</td></tr>
+                }
+              </tbody>
+            </table>
+          </div>
+          <div class="pager">
+            <span>{{ meta.total }} événement(s)</span>
+            <button type="button" class="secondary-button" [disabled]="meta.current_page <= 1" (click)="loadEvents(meta.current_page - 1)"><i class="bi bi-chevron-left"></i></button>
+            <button type="button" class="secondary-button" [disabled]="meta.current_page >= meta.last_page" (click)="loadEvents(meta.current_page + 1)"><i class="bi bi-chevron-right"></i></button>
+          </div>
+        </section>
+      </section>
+    }
+
+    @if (activeTab === 'nouveau') {
+      <form class="module-card data-form" (ngSubmit)="save()">
+        <div class="section-heading"><div><h2>Nouvel événement</h2><p>Les sanctions, convocations et décisions sont notifiées aux responsables disposant d’un compte.</p></div></div>
+        <div class="type-switch">
+          @for (type of allowedTypes; track type.code) {
+            <button type="button" [class.active]="form.type === type.code" (click)="form.type = type.code"><i class="bi" [ngClass]="typeIcons[type.code]"></i> {{ type.libelle }}</button>
+          }
+        </div>
+        <div class="form-grid form-grid--three">
+          <label>Élève
+            <select name="n_eleve" [(ngModel)]="form.eleve_id" required>
+              <option value="">Sélectionner</option>
+              @for (eleve of references.eleves; track eleve.id) { <option [value]="eleve.id">{{ eleve.nom }} {{ eleve.prenom }} — {{ eleve.matricule }}</option> }
+            </select>
+          </label>
+          <label>Date<input type="date" name="n_date" [(ngModel)]="form.date_evenement" [max]="today()" required></label>
+          <label>Gravité
+            <select name="n_gravite" [(ngModel)]="form.gravite">
+              <option value="">Non précisée</option>
+              @for (gravite of references.gravites; track gravite) { <option [value]="gravite">{{ gravite }}</option> }
+            </select>
+          </label>
+          <label class="span-all">Objet<input name="n_titre" [(ngModel)]="form.titre" maxlength="180" required></label>
+          @if (form.type === 'sanction') {
+            <label>Sanction
+              <select name="n_sanction" [(ngModel)]="form.sanction" required>
+                <option value="">Sélectionner</option>
+                @for (sanction of references.sanctions; track sanction.code) { <option [value]="sanction.code">{{ sanction.libelle }}</option> }
+              </select>
+            </label>
+            @if (form.sanction === 'suspendu' || form.sanction === 'mise_a_pied') {
+              <label>Du<input type="date" name="n_debut" [(ngModel)]="form.date_debut" required></label>
+              <label>Au<input type="date" name="n_fin" [(ngModel)]="form.date_fin" required></label>
+            }
+          }
+          @if (form.type === 'convocation') {
+            <label>Date et heure de convocation<input type="datetime-local" name="n_convocation" [(ngModel)]="form.date_convocation" required></label>
+            <label>Lieu<input name="n_lieu" [(ngModel)]="form.lieu" maxlength="180"></label>
+          }
+          <label class="span-all">Description<textarea name="n_description" rows="3" [(ngModel)]="form.description"></textarea></label>
+          @if (form.type === 'decision' || form.type === 'sanction') {
+            <label class="span-all">Décision<textarea name="n_decision" rows="2" [(ngModel)]="form.decision"></textarea></label>
+          }
+          <label class="check-row span-all"><input type="checkbox" name="n_notifier" [(ngModel)]="form.notifier_parent"> Notifier les responsables (notification et e-mail)</label>
+        </div>
+        @if (form.sanction === 'exclu') {
+          <div class="module-notice module-notice--warning">L’exclusion change le statut de l’élève en « exclu ».</div>
+        }
+        <div class="form-actions">
+          <button type="submit" class="primary-button" [disabled]="isSaving || !form.eleve_id || !form.titre || !form.type"><i class="bi bi-save"></i> Enregistrer</button>
+        </div>
+      </form>
+    }
+  }
+</main>

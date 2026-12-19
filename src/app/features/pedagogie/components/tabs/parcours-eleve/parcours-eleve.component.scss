@@ -1,0 +1,10 @@
+@use '../../../../../shared/styles/module-page';
+
+.year-row { display: grid; gap: 10px; }
+.year-row__title { display: flex; align-items: baseline; gap: 10px; }
+.year-row__title small { color: var(--module-muted); font-size: 12px; }
+.year-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+.year-head__result { display: flex; align-items: center; gap: 10px; font-size: 12px; }
+.periods { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.period { padding: 5px 9px; border-radius: 8px; background: #f5f8f6; color: #35454e; font-size: 11px; }
+.period i { color: var(--module-green); }

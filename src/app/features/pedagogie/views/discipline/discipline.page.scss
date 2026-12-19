@@ -1,0 +1,39 @@
+@use '../../../../shared/styles/module-page';
+
+.type-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
+.type-card {
+  display: grid;
+  justify-items: start;
+  gap: 4px;
+  padding: 13px 14px;
+  border: 1px solid var(--module-border);
+  border-radius: 13px;
+  background: #fff;
+  color: var(--module-muted);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.type-card i { color: var(--module-green); font-size: 16px; }
+.type-card strong { color: var(--module-ink); font-size: 20px; }
+.type-card span { font-size: 11px; font-weight: 700; }
+.type-card--active { border-color: var(--module-green); background: var(--module-green-light); }
+
+.type-switch { display: flex; flex-wrap: wrap; gap: 8px; }
+.type-switch button {
+  padding: 9px 13px;
+  border: 1px solid #d8e4de;
+  border-radius: 9px;
+  background: #fff;
+  color: var(--module-muted);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.type-switch button.active { border-color: var(--module-green); background: var(--module-green-light); color: var(--module-green); }
+.details-row td { padding: 0 14px 12px !important; background: #f9fbfa; }
+
+@media (max-width: 900px) {
+  .type-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

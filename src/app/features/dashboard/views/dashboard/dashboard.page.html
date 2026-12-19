@@ -1,190 +1,177 @@
 <!-- ===================================================
-     TABLEAU DE BORD — eSchool
+     TABLEAU DE BORD — eSchool (données réelles par profil)
 ==================================================== -->
 <div class="dash">
 
-  <!-- =================================================
-       EN-TÊTE
-  ================================================== -->
   <header class="dash-header">
     <div class="dash-header__text">
       <h2>Tableau de bord</h2>
-      <p>Vue d'ensemble de votre établissement scolaire</p>
+      <p>
+        Vue d'ensemble de votre établissement scolaire
+        @if (data?.annee_scolaire) { — année {{ data.annee_scolaire.libelle }} }
+      </p>
     </div>
 
-    <button class="dash-refresh" type="button">
+    <button class="dash-refresh" type="button" (click)="load()" [disabled]="isLoading">
       <i class="bi bi-arrow-clockwise"></i>
       <span>Actualiser</span>
     </button>
   </header>
 
-  <!-- =================================================
-       INDICATEURS CLÉS
-  ================================================== -->
-  <section class="kpi-grid">
-
-    <div class="kpi-card">
-      <div class="kpi-card__icon kpi-card__icon--green">
-        <i class="bi bi-people-fill"></i>
-      </div>
-      <div class="kpi-card__body">
-        <span>Élèves inscrits</span>
-        <h3>1 248</h3>
-      </div>
+  @if (isLoading) {
+    <div class="panel dash-state"><span class="dash-spinner"></span> Chargement du tableau de bord…</div>
+  } @else if (errorMessage) {
+    <div class="panel dash-state dash-state--error"><i class="bi bi-exclamation-circle"></i> {{ errorMessage }}</div>
+  } @else if (!hasSections) {
+    <div class="panel dash-state">
+      <i class="bi bi-speedometer2"></i>
+      Bienvenue {{ data?.utilisateur }}. Aucun indicateur n’est associé à votre profil.
     </div>
+  } @else {
 
-    <div class="kpi-card">
-      <div class="kpi-card__icon kpi-card__icon--gold">
-        <i class="bi bi-person-workspace"></i>
-      </div>
-      <div class="kpi-card__body">
-        <span>Enseignants</span>
-        <h3>64</h3>
-      </div>
-    </div>
+    <!-- ============================================= DIRECTION -->
+    @if (sections.direction; as d) {
+      <h3 class="dash-section-title"><i class="bi bi-bank"></i> Direction</h3>
+      <section class="kpi-grid">
+        <div class="kpi-card"><div class="kpi-card__icon kpi-card__icon--green"><i class="bi bi-people-fill"></i></div><div class="kpi-card__body"><span>Élèves inscrits</span><h3>{{ d.eleves }}</h3><small>{{ d.filles }} filles · {{ d.garcons }} garçons</small></div></div>
+        <div class="kpi-card"><div class="kpi-card__icon kpi-card__icon--gold"><i class="bi bi-person-workspace"></i></div><div class="kpi-card__body"><span>Enseignants</span><h3>{{ d.enseignants }}</h3></div></div>
+        <div class="kpi-card"><div class="kpi-card__icon kpi-card__icon--green"><i class="bi bi-door-open-fill"></i></div><div class="kpi-card__body"><span>Classes</span><h3>{{ d.classes }}</h3></div></div>
+        <div class="kpi-card"><div class="kpi-card__icon kpi-card__icon--gold"><i class="bi bi-person-plus-fill"></i></div><div class="kpi-card__body"><span>Inscriptions / réinscriptions</span><h3>{{ d.inscriptions }} / {{ d.reinscriptions }}</h3></div></div>
+        <div class="kpi-card"><div class="kpi-card__icon kpi-card__icon--green"><i class="bi bi-trophy"></i></div><div class="kpi-card__body"><span>Taux de réussite</span><h3>{{ d.taux_reussite === null ? '—' : number(d.taux_reussite) + ' %' }}</h3><small>Moyenne générale {{ number(d.moyenne_generale, 2) }}</small></div></div>
+        <div class="kpi-card"><div class="kpi-card__icon kpi-card__icon--gold"><i class="bi bi-calendar-x"></i></div><div class="kpi-card__body"><span>Absences / retards</span><h3>{{ d.absences }} / {{ d.retards }}</h3><small>Absentéisme {{ d.taux_absenteisme === null ? '—' : number(d.taux_absenteisme) + ' %' }}</small></div></div>
+      </section>
 
-    <div class="kpi-card">
-      <div class="kpi-card__icon kpi-card__icon--green">
-        <i class="bi bi-door-open-fill"></i>
-      </div>
-      <div class="kpi-card__body">
-        <span>Classes</span>
-        <h3>38</h3>
-      </div>
-    </div>
-
-    <div class="kpi-card">
-      <div class="kpi-card__icon kpi-card__icon--gold">
-        <i class="bi bi-journal-check"></i>
-      </div>
-      <div class="kpi-card__body">
-        <span>Évaluations</span>
-        <h3>216</h3>
-      </div>
-    </div>
-
-    <div class="kpi-card">
-      <div class="kpi-card__icon kpi-card__icon--green">
-        <i class="bi bi-building"></i>
-      </div>
-      <div class="kpi-card__body">
-        <span>Départements</span>
-        <h3>9</h3>
-      </div>
-    </div>
-
-    <div class="kpi-card">
-      <div class="kpi-card__icon kpi-card__icon--gold">
-        <i class="bi bi-person-plus-fill"></i>
-      </div>
-      <div class="kpi-card__body">
-        <span>Nouvelles inscriptions</span>
-        <h3>47</h3>
-      </div>
-    </div>
-
-  </section>
-
-  <!-- =================================================
-       CONTENU PRINCIPAL
-  ================================================== -->
-  <section class="dash-grid">
-
-    <!-- TAUX DE RÉUSSITE -->
-    <div class="panel">
-      <div class="panel__header">
-        <h5>Taux de réussite par matière</h5>
-        <i class="bi bi-three-dots"></i>
-      </div>
-
-      <div class="progress-item">
-        <div class="progress-item__row">
-          <span>Mathématiques</span>
-          <strong>82%</strong>
+      <section class="dash-grid">
+        <div class="panel">
+          <div class="panel__header"><h5>Taux de réussite par matière</h5><i class="bi bi-bar-chart"></i></div>
+          @for (matiere of d.reussite_par_matiere; track matiere.matiere) {
+            <div class="progress-item">
+              <div class="progress-item__row"><span>{{ matiere.matiere }}</span><strong>{{ number(matiere.taux_reussite) }}%</strong></div>
+              <div class="progress-track"><div class="progress-track__bar" [style.width.%]="matiere.taux_reussite ?? 0"></div></div>
+            </div>
+          } @empty {
+            <p class="dash-empty">Les taux apparaîtront après la génération des bulletins.</p>
+          }
         </div>
-        <div class="progress-track">
-          <div class="progress-track__bar" style="width: 82%"></div>
+
+        <div class="panel">
+          <div class="panel__header"><h5>Situation financière du mois</h5><i class="bi bi-cash-coin"></i></div>
+          @if (d.finances) {
+            <ul class="event-list">
+              <li><i class="bi bi-arrow-down-circle"></i><span>Recettes</span><small>{{ money(d.finances.recettes_mois) }} FCFA</small></li>
+              <li><i class="bi bi-arrow-up-circle"></i><span>Dépenses</span><small>{{ money(d.finances.depenses_mois) }} FCFA</small></li>
+              <li><i class="bi bi-wallet2"></i><span>Solde</span><small [class.dash-negative]="d.finances.solde_mois < 0">{{ money(d.finances.solde_mois) }} FCFA</small></li>
+            </ul>
+            <a class="dash-link" routerLink="/finance/complements">Situation détaillée <i class="bi bi-arrow-right"></i></a>
+          } @else {
+            <p class="dash-empty">Indicateurs financiers non accessibles avec votre profil.</p>
+          }
         </div>
-      </div>
 
-      <div class="progress-item">
-        <div class="progress-item__row">
-          <span>Français</span>
-          <strong>75%</strong>
+        <div class="panel panel--full">
+          <div class="panel__header"><h5>Effectifs par classe</h5><a class="dash-link" routerLink="/stats">Statistiques <i class="bi bi-arrow-right"></i></a></div>
+          <table class="dash-table">
+            <thead><tr><th>Classe</th><th>Effectif</th><th>Filles</th><th>Garçons</th><th>Remplissage</th></tr></thead>
+            <tbody>
+              @for (classe of d.effectifs_par_classe; track classe.classe) {
+                <tr>
+                  <td>{{ classe.classe }}</td><td>{{ classe.total }} / {{ classe.capacite }}</td><td>{{ classe.filles }}</td><td>{{ classe.garcons }}</td>
+                  <td><span class="badge" [class.badge--success]="fillRate(classe) < 90" [class.badge--warning]="fillRate(classe) >= 90">{{ fillRate(classe) }} %</span></td>
+                </tr>
+              } @empty {
+                <tr><td colspan="5" class="dash-empty">Aucune inscription pour l’année en cours.</td></tr>
+              }
+            </tbody>
+          </table>
         </div>
-        <div class="progress-track">
-          <div class="progress-track__bar" style="width: 75%"></div>
+      </section>
+    }
+
+    <!-- ============================================= ADMINISTRATION -->
+    @if (sections.administration; as a) {
+      <h3 class="dash-section-title"><i class="bi bi-folder2-open"></i> Administration</h3>
+      <section class="kpi-grid">
+        <div class="kpi-card"><div class="kpi-card__icon kpi-card__icon--green"><i class="bi bi-hourglass-split"></i></div><div class="kpi-card__body"><span>Inscriptions en cours</span><h3>{{ a.inscriptions_en_cours }}</h3></div></div>
+        <div class="kpi-card"><div class="kpi-card__icon kpi-card__icon--gold"><i class="bi bi-exclamation-diamond"></i></div><div class="kpi-card__body"><span>Dossiers incomplets</span><h3>{{ a.dossiers_incomplets }}</h3></div></div>
+        <div class="kpi-card"><div class="kpi-card__icon kpi-card__icon--green"><i class="bi bi-backpack4-fill"></i></div><div class="kpi-card__body"><span>Élèves</span><h3>{{ a.eleves }}</h3></div></div>
+        <div class="kpi-card"><div class="kpi-card__icon kpi-card__icon--gold"><i class="bi bi-door-open"></i></div><div class="kpi-card__body"><span>Classes</span><h3>{{ a.classes }}</h3></div></div>
+        <div class="kpi-card"><div class="kpi-card__icon kpi-card__icon--green"><i class="bi bi-folder2"></i></div><div class="kpi-card__body"><span>Documents archivés au dossier</span><h3>{{ a.documents }}</h3></div></div>
+        <div class="kpi-card"><div class="kpi-card__icon kpi-card__icon--gold"><i class="bi bi-file-earmark-text"></i></div><div class="kpi-card__body"><span>Attestations et cartes ce mois</span><h3>{{ a.attestations_mois }}</h3></div></div>
+      </section>
+      @if (entries(a.par_statut).length) {
+        <div class="panel dash-strip">
+          @for (item of entries(a.par_statut); track item.key) { <span class="badge badge--warning">{{ statusLabel(item.key) }} : {{ item.value }}</span> }
+          <a class="dash-link" routerLink="/pedagogie/inscriptions">Traiter les dossiers <i class="bi bi-arrow-right"></i></a>
         </div>
-      </div>
+      }
+    }
 
-      <div class="progress-item">
-        <div class="progress-item__row">
-          <span>Sciences</span>
-          <strong>68%</strong>
+    <!-- ============================================= ENSEIGNANT -->
+    @if (sections.enseignant; as t) {
+      <h3 class="dash-section-title"><i class="bi bi-easel"></i> Mon activité d’enseignant</h3>
+      <section class="kpi-grid">
+        <div class="kpi-card"><div class="kpi-card__icon kpi-card__icon--green"><i class="bi bi-calendar-day"></i></div><div class="kpi-card__body"><span>Cours du jour</span><h3>{{ t.cours_du_jour.length }}</h3></div></div>
+        <div class="kpi-card"><div class="kpi-card__icon kpi-card__icon--gold"><i class="bi bi-door-open"></i></div><div class="kpi-card__body"><span>Mes classes</span><h3>{{ t.classes }}</h3></div></div>
+        <div class="kpi-card"><div class="kpi-card__icon kpi-card__icon--green"><i class="bi bi-123"></i></div><div class="kpi-card__body"><span>Évaluations à compléter</span><h3>{{ t.notes_a_saisir.length }}</h3></div></div>
+        <div class="kpi-card"><div class="kpi-card__icon kpi-card__icon--gold"><i class="bi bi-person-check"></i></div><div class="kpi-card__body"><span>Appels à faire aujourd’hui</span><h3>{{ t.absences_a_saisir }}</h3></div></div>
+        <div class="kpi-card"><div class="kpi-card__icon kpi-card__icon--green"><i class="bi bi-journal-text"></i></div><div class="kpi-card__body"><span>Séances sans cahier (semaine)</span><h3>{{ t.seances_sans_cahier_semaine }}</h3></div></div>
+      </section>
+      <section class="dash-grid">
+        <div class="panel">
+          <div class="panel__header"><h5>Cours du jour</h5><i class="bi bi-clock"></i></div>
+          <ul class="event-list">
+            @for (cours of t.cours_du_jour; track cours.id) {
+              <li><i class="bi bi-clock"></i><span>{{ cours.heure_debut }}–{{ cours.heure_fin }} · {{ cours.classe }} · {{ cours.matiere }}</span>
+                <small>{{ cours.appel_fait ? 'Appel fait' : 'Appel à faire' }} · {{ cours.cahier_fait ? 'Cahier rempli' : 'Cahier à remplir' }}</small></li>
+            } @empty { <li><i class="bi bi-cup-hot"></i><span>Aucun cours aujourd’hui.</span></li> }
+          </ul>
+          <a class="dash-link" routerLink="/pedagogie/suivi-scolaire">Faire l’appel <i class="bi bi-arrow-right"></i></a>
         </div>
-        <div class="progress-track">
-          <div class="progress-track__bar" style="width: 68%"></div>
+        <div class="panel">
+          <div class="panel__header"><h5>Notes à saisir</h5><i class="bi bi-pencil-square"></i></div>
+          <ul class="event-list">
+            @for (item of t.notes_a_saisir; track $index) {
+              <li><i class="bi bi-journal-check"></i><span>{{ item.evaluation }} · {{ item.classe }}</span><small>{{ item.saisies }}/{{ item.attendues }} notes</small></li>
+            } @empty { <li><i class="bi bi-check2-all"></i><span>Toutes vos évaluations récentes sont complètes.</span></li> }
+          </ul>
+          <a class="dash-link" routerLink="/pedagogie/cahier-textes">Cahier de textes <i class="bi bi-arrow-right"></i></a>
         </div>
-      </div>
-    </div>
+      </section>
+    }
 
-    <!-- ÉVÉNEMENTS À VENIR -->
-    <div class="panel">
-      <div class="panel__header">
-        <h5>Événements à venir</h5>
-        <i class="bi bi-calendar-event"></i>
-      </div>
+    <!-- ============================================= COMPTABLE -->
+    @if (sections.comptable; as c) {
+      <h3 class="dash-section-title"><i class="bi bi-cash-stack"></i> Comptabilité</h3>
+      <section class="kpi-grid">
+        <div class="kpi-card"><div class="kpi-card__icon kpi-card__icon--green"><i class="bi bi-wallet2"></i></div><div class="kpi-card__body"><span>Paiements du jour</span><h3>{{ money(c.paiements_du_jour) }}</h3><small>{{ c.nombre_paiements_du_jour }} encaissement(s)</small></div></div>
+        <div class="kpi-card"><div class="kpi-card__icon kpi-card__icon--gold"><i class="bi bi-receipt"></i></div><div class="kpi-card__body"><span>Factures</span><h3>{{ c.factures }}</h3></div></div>
+        <div class="kpi-card"><div class="kpi-card__icon kpi-card__icon--green"><i class="bi bi-exclamation-circle"></i></div><div class="kpi-card__body"><span>Impayés</span><h3>{{ c.impayes }}</h3><small>{{ money(c.montant_impayes) }} FCFA</small></div></div>
+        <div class="kpi-card"><div class="kpi-card__icon kpi-card__icon--gold"><i class="bi bi-calendar2-x"></i></div><div class="kpi-card__body"><span>Échéances en retard</span><h3>{{ c.echeances_en_retard }}</h3><small>{{ money(c.montant_echeances_en_retard) }} FCFA</small></div></div>
+        <div class="kpi-card"><div class="kpi-card__icon kpi-card__icon--green"><i class="bi bi-arrow-down-circle"></i></div><div class="kpi-card__body"><span>Recettes du mois</span><h3>{{ money(c.recettes_mois) }}</h3></div></div>
+        <div class="kpi-card"><div class="kpi-card__icon kpi-card__icon--gold"><i class="bi bi-wallet2"></i></div><div class="kpi-card__body"><span>Solde du mois</span><h3 [class.dash-negative]="c.solde_mois < 0">{{ money(c.solde_mois) }}</h3><small>Dépenses {{ money(c.depenses_mois) }}</small></div></div>
+      </section>
+    }
 
-      <ul class="event-list">
-        <li>
-          <i class="bi bi-mortarboard"></i>
-          <span>Conseil de classe — Terminale A</span>
-          <small>32 élèves</small>
-        </li>
-        <li>
-          <i class="bi bi-file-earmark-text"></i>
-          <span>Examens du 2ᵉ trimestre</span>
-          <small>1 248 élèves</small>
-        </li>
-        <li>
-          <i class="bi bi-people"></i>
-          <span>Réunion parents-professeurs</span>
-          <small>64 enseignants</small>
-        </li>
-      </ul>
-    </div>
-
-    <!-- SUIVI DES ÉLÈVES -->
-    <div class="panel panel--full">
-      <div class="panel__header">
-        <h5>Suivi des élèves</h5>
-      </div>
-
-      <table class="dash-table">
-        <thead>
-        <tr>
-          <th>Élève</th>
-          <th>Classe</th>
-          <th>Département</th>
-          <th>Performance</th>
-        </tr>
-        </thead>
-        <tbody>
-        <tr>
-          <td>Aïcha Ondo</td>
-          <td>Terminale A</td>
-          <td>Sciences</td>
-          <td><span class="badge badge--success">Excellent</span></td>
-        </tr>
-        <tr>
-          <td>Steve Nzamba</td>
-          <td>Première C</td>
-          <td>Lettres</td>
-          <td><span class="badge badge--warning">Bon</span></td>
-        </tr>
-        </tbody>
-      </table>
-    </div>
-
-  </section>
+    <!-- ============================================= FAMILLE -->
+    @if (sections.famille; as f) {
+      <h3 class="dash-section-title"><i class="bi bi-house-heart"></i> Mes enfants</h3>
+      <section class="dash-grid">
+        @for (enfant of f.enfants; track enfant.id) {
+          <div class="panel">
+            <div class="panel__header"><h5>{{ enfant.nom }}</h5><span class="badge badge--success">{{ enfant.classe || 'Non inscrit' }}</span></div>
+            <ul class="event-list">
+              @for (note of enfant.dernieres_notes; track $index) {
+                <li><i class="bi bi-journal-check"></i><span>{{ note.matiere }}</span><small>{{ number(note.valeur, 2) }} / {{ number(note.bareme, 0) }}</small></li>
+              } @empty { <li><i class="bi bi-journal"></i><span>Aucune note récente.</span></li> }
+              <li><i class="bi bi-calendar-x"></i><span>Absences / retards</span><small>{{ enfant.absences }} / {{ enfant.retards }}</small></li>
+              <li><i class="bi bi-receipt"></i><span>Reste à payer</span><small>{{ money(enfant.reste_a_payer) }} FCFA</small></li>
+            </ul>
+          </div>
+        } @empty {
+          <div class="panel">Aucun enfant rattaché à votre compte.</div>
+        }
+      </section>
+      <a class="dash-link" routerLink="/communication">Espace famille : bulletins, factures et annonces <i class="bi bi-arrow-right"></i></a>
+    }
+  }
 </div>
