@@ -1,0 +1,338 @@
+<app-page-header [backBtn]="true" [titre]="'Orientation'" [logo]="'assets/img/eschool_logo.png'"></app-page-header>
+
+<main class="module-page">
+  <header class="module-heading">
+    <div>
+      <h1>Orientation des élèves</h1>
+      <p>Campagnes de 5e, 3e et Terminale : résultats, vœux de filières et de parcours, proposition du conseil, avis de la famille et décision finale.</p>
+    </div>
+    <div class="module-heading__actions">
+      @if (selectedCampaign && isStaff) {
+        <span class="current-item"><i class="bi bi-signpost-2"></i> {{ selectedCampaign.libelle }} — {{ selectedCampaign.annee_scolaire }}</span>
+      }
+      <button class="refresh-button" type="button" (click)="loadAll()" [disabled]="isLoading"><i class="bi bi-arrow-clockwise"></i> Actualiser</button>
+    </div>
+  </header>
+
+  @if (errorMessage) {
+    <div class="feedback feedback--error" role="alert"><i class="bi bi-exclamation-circle"></i>{{ errorMessage }}</div>
+  }
+  @if (successMessage) {
+    <div class="feedback feedback--success" role="status"><i class="bi bi-check-circle"></i>{{ successMessage }}</div>
+  }
+
+  <nav class="module-tabs" aria-label="Rubriques de l’orientation">
+    @for (tab of visibleTabs; track tab) {
+      <button type="button" [class.active]="activeTab === tab" (click)="selectTab(tab)">
+        @switch (tab) {
+          @case ('campagnes') { <i class="bi bi-flag"></i> Campagnes }
+          @case ('dossiers') { <i class="bi bi-people"></i> Dossiers des élèves }
+          @case ('reorientations') { <i class="bi bi-arrow-left-right"></i> Réorientations }
+          @case ('mes-dossiers') { <i class="bi bi-signpost-2"></i> Orientation de mes enfants }
+        }
+      </button>
+    }
+  </nav>
+
+  @if (isLoading) {
+    <section class="module-card loading-state"><span class="loading-spinner"></span> Chargement de l’orientation…</section>
+  } @else {
+
+    @if (activeTab === 'campagnes') {
+      <div class="side-layout">
+        @if (canManageCampaigns) {
+          <form class="module-card data-form compact-form" (ngSubmit)="saveCampaign()">
+            <div class="section-heading"><div><h3>{{ campaignForm.id ? 'Modifier la campagne' : 'Nouvelle campagne' }}</h3><p>Les élèves concernés sont ceux des classes rattachées au niveau du palier.</p></div></div>
+            <label>Libellé<input name="c_libelle" [(ngModel)]="campaignForm.libelle" required></label>
+            <div class="form-grid">
+              <label>Année
+                <select name="c_year" [(ngModel)]="campaignForm.annee_scolaire_id" [disabled]="!!campaignForm.id">
+                  @for (year of references.annees_scolaires; track year.id) { <option [value]="year.id">{{ year.libelle }}</option> }
+                </select>
+              </label>
+              <label>Palier
+                <select name="c_palier" [(ngModel)]="campaignForm.palier" [disabled]="!!campaignForm.id">
+                  @for (palier of references.paliers; track palier.code) { @if (references.paliers_autorises.includes(palier.code)) { <option [value]="palier.code">{{ palier.libelle }}</option> } }
+                </select>
+              </label>
+              <label>Ouverture des vœux<input type="date" name="c_open" [(ngModel)]="campaignForm.date_ouverture"></label>
+              <label>Clôture<input type="date" name="c_close" [(ngModel)]="campaignForm.date_cloture"></label>
+            </div>
+            <label>Nombre de vœux<input type="number" min="1" max="5" name="c_nb" [(ngModel)]="campaignForm.nombre_choix"></label>
+            <div class="filieres">
+              <span>Filières proposées</span>
+              <div class="chips">
+                @for (filiere of campaignForm.filieres; track filiere) { <span class="chip chip--on">{{ filiere }} <button type="button" (click)="removeFiliere(filiere)" aria-label="Retirer"><i class="bi bi-x"></i></button></span> }
+              </div>
+              <div class="inline-form">
+                <input name="c_new" [(ngModel)]="newFiliere" list="series-list" placeholder="Ex. Seconde S, Lycée technique…" (keydown.enter)="$event.preventDefault(); addFiliere()">
+                <datalist id="series-list">@for (serie of references.series; track serie.id) { <option [value]="serie.libelle"></option> }</datalist>
+                <button type="button" class="secondary-button" (click)="addFiliere()"><i class="bi bi-plus"></i></button>
+              </div>
+            </div>
+            @if (campaignForm.id) {
+              <label>Statut
+                <select name="c_statut" [(ngModel)]="campaignForm.statut"><option value="preparation">Préparation</option><option value="ouverte">Ouverte aux vœux des familles</option><option value="cloturee">Clôturée</option></select>
+              </label>
+            }
+            <label>Description<textarea name="c_desc" rows="2" [(ngModel)]="campaignForm.description"></textarea></label>
+            <div class="form-actions">
+              @if (campaignForm.id) { <button type="button" class="secondary-button" (click)="resetCampaign()">Annuler</button> }
+              <button type="submit" class="primary-button" [disabled]="isSaving || !campaignForm.libelle || !campaignForm.palier"><i class="bi bi-save"></i> Enregistrer</button>
+            </div>
+          </form>
+        }
+
+        <section class="module-card">
+          <div class="section-heading"><div><h3>Campagnes d’orientation</h3><p>Initialisez une campagne pour créer les dossiers et figer les résultats des élèves.</p></div></div>
+          <div class="table-wrap">
+            <table class="module-table">
+              <thead><tr><th>Campagne</th><th>Palier</th><th>Élèves</th><th>Vœux</th><th>Décidés</th><th>Statut</th><th></th></tr></thead>
+              <tbody>
+                @for (campaign of campaigns; track campaign.id) {
+                  <tr [class.is-selected]="selectedCampaign?.id === campaign.id">
+                    <td><strong>{{ campaign.libelle }}</strong><small>{{ campaign.annee_scolaire }} {{ campaign.date_cloture ? '· clôture ' + (campaign.date_cloture | date:'dd/MM') : '' }}</small></td>
+                    <td>{{ campaign.palier_libelle }}</td>
+                    <td>{{ campaign.eleves }}</td>
+                    <td>{{ campaign.avec_choix }}</td>
+                    <td>{{ campaign.decidees }}</td>
+                    <td><span class="status-pill" [attr.data-tone]="statusTone(campaign.statut)">{{ statusLabel(campaign.statut) }}</span></td>
+                    <td class="row-actions">
+                      <button type="button" class="icon-action" title="Ouvrir les dossiers" (click)="openCampaign(campaign)"><i class="bi bi-box-arrow-in-right"></i></button>
+                      @if (references.paliers_autorises.includes(campaign.palier)) {
+                        @if (campaign.statut !== 'cloturee') { <button type="button" class="icon-action" title="Initialiser / mettre à jour les résultats" (click)="initialise(campaign)"><i class="bi bi-arrow-repeat"></i></button> }
+                        <button type="button" class="icon-action neutral" title="Modifier" (click)="editCampaign(campaign)"><i class="bi bi-pencil"></i></button>
+                      }
+                    </td>
+                  </tr>
+                } @empty { <tr><td class="empty-row" colspan="7">Aucune campagne d’orientation.</td></tr> }
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+    }
+
+    @if (activeTab === 'dossiers' && selectedCampaign) {
+      <section class="module-section">
+        <div class="side-layout side-layout--dossier">
+          <section class="module-card">
+            <div class="section-heading">
+              <div><h3>{{ dossiers.length }} dossier(s)</h3><p>Cliquez sur un élève pour gérer son orientation.</p></div>
+              <div class="module-heading__actions">
+                <select class="inline-select" name="d_statut" [(ngModel)]="statusFilter">
+                  <option value="">Tous</option><option value="en_attente">En attente</option><option value="choix_saisis">Vœux saisis</option><option value="proposee">Proposés</option><option value="decidee">Décidés</option>
+                </select>
+                <button type="button" class="secondary-button" (click)="exportCampaign('excel')"><i class="bi bi-file-earmark-spreadsheet"></i></button>
+                <button type="button" class="secondary-button" (click)="exportCampaign('csv')"><i class="bi bi-filetype-csv"></i></button>
+              </div>
+            </div>
+            <div class="table-wrap">
+              <table class="module-table">
+                <thead><tr><th>Élève</th><th class="numeric">Moyenne</th><th>1er vœu</th><th>Statut</th></tr></thead>
+                <tbody>
+                  @for (dossier of filteredDossiers; track dossier.id) {
+                    <tr class="clickable" [class.is-selected]="selected?.id === dossier.id" (click)="select(dossier)">
+                      <td><strong>{{ dossier.eleve }}</strong><small>{{ dossier.classe }} · {{ dossier.matricule }}</small></td>
+                      <td class="numeric">{{ formatNumber(dossier.moyenne_annuelle) }}</td>
+                      <td>{{ dossier.choix[0]?.filiere || '—' }}</td>
+                      <td><span class="status-pill" [attr.data-tone]="statusTone(dossier.statut)">{{ statusLabel(dossier.statut) }}</span>
+                        @if (dossier.decision_finale) { <small>{{ dossier.decision_finale }}</small> }</td>
+                    </tr>
+                  } @empty { <tr><td class="empty-row" colspan="4">Aucun dossier : initialisez la campagne.</td></tr> }
+                </tbody>
+              </table>
+            </div>
+            @if (repartition.length) {
+              <h4 class="panel-title">Répartition des décisions</h4>
+              <div class="bar-list">
+                @for (item of repartition; track item.filiere) {
+                  <div class="bar-list__row"><span>{{ item.filiere }}</span><div class="bar-list__track"><div class="bar-list__fill" [style.width.%]="item.total * 100 / dossiers.length"></div></div><span class="bar-list__value">{{ item.total }}</span></div>
+                }
+              </div>
+            }
+          </section>
+
+          <section class="module-card dossier-panel">
+            @if (!selected) {
+              <div class="empty-row">Sélectionnez un élève.</div>
+            } @else {
+              <div class="section-heading">
+                <div><h3>{{ selected.eleve }}</h3><p>{{ selected.classe }} · moyenne annuelle {{ formatNumber(selected.moyenne_annuelle) }}</p></div>
+                <span class="status-pill" [attr.data-tone]="statusTone(selected.statut)">{{ statusLabel(selected.statut) }}</span>
+              </div>
+
+              <h4 class="panel-title">Résultats par matière</h4>
+              <div class="results">
+                @for (result of selected.resultats; track result.matiere) {
+                  <span class="result" [class.result--low]="result.moyenne < 10">{{ result.matiere }} <b>{{ formatNumber(result.moyenne) }}</b></span>
+                } @empty { <small class="muted">Aucun bulletin pour cette année.</small> }
+              </div>
+
+              <h4 class="panel-title">Vœux de la famille ({{ selectedCampaign.nombre_choix }} maximum)</h4>
+              @for (choice of choicesDraft; track $index; let index = $index) {
+                <div class="inline-form">
+                  <span class="rank">{{ index + 1 }}</span>
+                  <select [name]="'ch_f' + index" [(ngModel)]="choice.filiere" [disabled]="selected.statut === 'decidee'">
+                    <option value="">Filière</option>
+                    @for (filiere of filieres; track filiere) { <option [value]="filiere">{{ filiere }}</option> }
+                  </select>
+                  <input [name]="'ch_p' + index" [(ngModel)]="choice.parcours" placeholder="Parcours (facultatif)" [disabled]="selected.statut === 'decidee'">
+                  @if (selected.statut !== 'decidee') { <button type="button" class="icon-action danger" (click)="removeChoice(index)"><i class="bi bi-x"></i></button> }
+                </div>
+              }
+              @if (selected.statut !== 'decidee') {
+                <div class="form-actions">
+                  <button type="button" class="text-button" (click)="addChoice()" [disabled]="choicesDraft.length >= selectedCampaign.nombre_choix"><i class="bi bi-plus"></i> Ajouter un vœu</button>
+                  <button type="button" class="secondary-button" (click)="saveChoices()" [disabled]="isSaving"><i class="bi bi-save"></i> Enregistrer les vœux</button>
+                </div>
+
+                <form class="sub-form data-form" (ngSubmit)="saveProposition()">
+                  <h4 class="panel-title">Proposition du conseil de classe</h4>
+                  <div class="form-grid">
+                    <label>Proposition
+                      <select name="p_prop" [(ngModel)]="proposal.proposition" required>
+                        <option value="">Sélectionner</option>
+                        @for (filiere of filieres; track filiere) { <option [value]="filiere">{{ filiere }}</option> }
+                        <option value="Redoublement">Redoublement</option>
+                      </select>
+                    </label>
+                    <label>Avis
+                      <select name="p_avis" [(ngModel)]="proposal.avis_conseil"><option value="favorable">Favorable</option><option value="reserve">Réservé</option><option value="defavorable">Défavorable</option></select>
+                    </label>
+                  </div>
+                  <label>Motivation<textarea name="p_motiv" rows="2" [(ngModel)]="proposal.motivation_conseil"></textarea></label>
+                  <button type="submit" class="secondary-button" [disabled]="isSaving || !proposal.proposition"><i class="bi bi-clipboard-check"></i> Enregistrer la proposition</button>
+                </form>
+              }
+
+              @if (selected.proposition) {
+                <dl class="detail-list">
+                  <div><dt>Proposition</dt><dd>{{ selected.proposition }} ({{ avisLabel(selected.avis_conseil) }})</dd></div>
+                  <div><dt>Avis de la famille</dt><dd>{{ avisLabel(selected.avis_famille) }}</dd></div>
+                  @if (selected.commentaire_famille) { <div><dt>Commentaire</dt><dd>{{ selected.commentaire_famille }}</dd></div> }
+                </dl>
+                @if (selected.statut === 'proposee' && !selected.avis_famille) {
+                  <div class="form-actions">
+                    <button type="button" class="secondary-button" (click)="recordFamilyOpinion(selected, 'accepte')"><i class="bi bi-hand-thumbs-up"></i> Famille d’accord</button>
+                    <button type="button" class="danger-button" (click)="recordFamilyOpinion(selected, 'conteste')"><i class="bi bi-hand-thumbs-down"></i> Famille conteste</button>
+                  </div>
+                }
+              }
+
+              @if (references.peut_valider && selected.statut !== 'decidee') {
+                <form class="sub-form data-form" (ngSubmit)="saveDecision()">
+                  <h4 class="panel-title">Décision finale</h4>
+                  <select name="dec" [(ngModel)]="decision.decision_finale" required>
+                    <option value="">Sélectionner</option>
+                    @for (filiere of filieres; track filiere) { <option [value]="filiere">{{ filiere }}</option> }
+                    <option value="Redoublement">Redoublement</option>
+                  </select>
+                  <label>Observations<textarea name="dec_obs" rows="2" [(ngModel)]="decision.observations"></textarea></label>
+                  <button type="submit" class="primary-button" [disabled]="isSaving || !decision.decision_finale"><i class="bi bi-patch-check"></i> Arrêter la décision</button>
+                </form>
+              }
+              @if (selected.statut === 'decidee') {
+                <div class="module-notice"><strong>Décision finale :</strong> {{ selected.decision_finale }} — {{ selected.decideur }}, le {{ selected.decide_le | date:'dd/MM/yyyy' }}</div>
+              }
+            }
+          </section>
+        </div>
+      </section>
+    }
+
+    @if (activeTab === 'reorientations') {
+      <section class="module-section">
+        @if (canReorient) {
+          <form class="module-card data-form" (ngSubmit)="saveReorientation()">
+            <div class="section-heading"><div><h3>Nouvelle réorientation</h3><p>L’orientation initiale reste conservée dans l’historique.</p></div></div>
+            <div class="form-grid form-grid--three">
+              <label>Élève
+                <select name="r_eleve" [(ngModel)]="reoForm.eleve_id" (ngModelChange)="loadCurrentOrientation()" required>
+                  <option value="">Sélectionner</option>
+                  @for (eleve of students; track eleve.id) { <option [value]="eleve.id">{{ eleve.nom }} {{ eleve.prenom }} — {{ eleve.matricule }}</option> }
+                </select>
+              </label>
+              <label>Orientation initiale<input name="r_init" [(ngModel)]="reoForm.orientation_initiale" required></label>
+              <label>Nouvelle orientation<input name="r_new" [(ngModel)]="reoForm.nouvelle_orientation" list="series-list-2" required>
+                <datalist id="series-list-2">@for (serie of references.series; track serie.id) { <option [value]="serie.libelle"></option> }</datalist>
+              </label>
+              <label>Date<input type="date" name="r_date" [(ngModel)]="reoForm.date_reorientation" required></label>
+              <label class="span-all">Motif<textarea name="r_motif" rows="2" [(ngModel)]="reoForm.motif" required></textarea></label>
+              <label class="span-all">Observations<textarea name="r_obs" rows="2" [(ngModel)]="reoForm.observations"></textarea></label>
+            </div>
+            <div class="form-actions"><button type="submit" class="primary-button" [disabled]="isSaving || !reoForm.eleve_id || !reoForm.orientation_initiale || !reoForm.nouvelle_orientation || !reoForm.motif"><i class="bi bi-save"></i> Enregistrer</button></div>
+          </form>
+        }
+        <section class="module-card">
+          <div class="section-heading"><div><h3>Historique des réorientations</h3></div></div>
+          <div class="table-wrap">
+            <table class="module-table">
+              <thead><tr><th>Date</th><th>Élève</th><th>Orientation initiale → nouvelle</th><th>Motif</th><th>Décision</th><th></th></tr></thead>
+              <tbody>
+                @for (item of reorientations; track item.id) {
+                  <tr>
+                    <td>{{ item.date_reorientation | date:'dd/MM/yyyy' }}</td>
+                    <td>{{ item.eleve }}<small>{{ item.matricule }}</small></td>
+                    <td>{{ item.orientation_initiale }} <i class="bi bi-arrow-right"></i> <strong>{{ item.nouvelle_orientation }}</strong></td>
+                    <td>{{ item.motif }}</td>
+                    <td><span class="status-pill" [attr.data-tone]="decisionTone(item.decision)">{{ item.decision === 'en_attente' ? 'En attente' : item.decision === 'acceptee' ? 'Acceptée' : 'Refusée' }}</span><small>{{ item.responsable }}</small></td>
+                    <td class="row-actions">
+                      @if (item.decision === 'en_attente' && references.peut_valider) {
+                        <button type="button" class="icon-action" title="Accepter" (click)="decideReorientation(item, 'acceptee')"><i class="bi bi-check2"></i></button>
+                        <button type="button" class="icon-action danger" title="Refuser" (click)="decideReorientation(item, 'refusee')"><i class="bi bi-x"></i></button>
+                      }
+                    </td>
+                  </tr>
+                } @empty { <tr><td class="empty-row" colspan="6">Aucune réorientation.</td></tr> }
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </section>
+    }
+
+    @if (activeTab === 'mes-dossiers') {
+      <section class="module-section">
+        @for (dossier of myDossiers; track dossier.id) {
+          <article class="module-card data-form">
+            <div class="section-heading">
+              <div><h3>{{ dossier.eleve }} — {{ dossier.campagne.palier_libelle }}</h3><p>{{ dossier.campagne.annee_scolaire }} · {{ dossier.classe }} · moyenne {{ formatNumber(dossier.moyenne_annuelle) }}</p></div>
+              <span class="status-pill" [attr.data-tone]="statusTone(dossier.statut)">{{ statusLabel(dossier.statut) }}</span>
+            </div>
+            @if (dossier.campagne.statut === 'ouverte' && dossier.statut !== 'decidee') {
+              <h4 class="panel-title">Vos vœux</h4>
+              @for (choice of draftFor(dossier); track $index; let index = $index) {
+                <div class="inline-form">
+                  <span class="rank">{{ index + 1 }}</span>
+                  <select [name]="'m_f' + dossier.id + index" [(ngModel)]="choice.filiere">
+                    <option value="">Filière</option>
+                    @for (filiere of dossier.campagne.filieres; track filiere) { <option [value]="filiere">{{ filiere }}</option> }
+                  </select>
+                  <input [name]="'m_p' + dossier.id + index" [(ngModel)]="choice.parcours" placeholder="Parcours (facultatif)">
+                </div>
+              }
+              <div class="form-actions"><button type="button" class="primary-button" (click)="saveChoices(dossier, draftFor(dossier))" [disabled]="isSaving"><i class="bi bi-send"></i> Envoyer les vœux</button></div>
+            } @else {
+              <p>Vœux : @for (choice of dossier.choix; track choice.rang) { <span class="chip">{{ choice.rang }}. {{ choice.filiere }}</span> } @empty { aucun }</p>
+            }
+            @if (dossier.statut === 'proposee') {
+              <div class="module-notice">Proposition du conseil : <strong>{{ dossier.proposition }}</strong> ({{ avisLabel(dossier.avis_conseil) }}). {{ dossier.motivation_conseil }}</div>
+              @if (!dossier.avis_famille) {
+                <div class="form-actions">
+                  <button type="button" class="secondary-button" (click)="recordFamilyOpinion(dossier, 'accepte')"><i class="bi bi-hand-thumbs-up"></i> J’accepte</button>
+                  <button type="button" class="danger-button" (click)="recordFamilyOpinion(dossier, 'conteste')"><i class="bi bi-hand-thumbs-down"></i> Je conteste</button>
+                </div>
+              } @else { <p>Votre avis : {{ avisLabel(dossier.avis_famille) }}</p> }
+            }
+            @if (dossier.decision_finale) {
+              <div class="module-notice"><strong>Décision finale :</strong> {{ dossier.decision_finale }}</div>
+            }
+          </article>
+        } @empty {
+          <section class="module-card empty-row">Aucun dossier d’orientation pour vos enfants.</section>
+        }
+      </section>
+    }
+  }
+</main>

@@ -1,0 +1,314 @@
+<app-page-header [backBtn]="true" [titre]="'Examens'" [logo]="'assets/img/eschool_logo.png'"></app-page-header>
+
+<main class="module-page">
+  <header class="module-heading">
+    <div>
+      <h1>Examens</h1>
+      <p>Épreuves, candidats, salles, surveillants, saisie des notes, délibération et publication des résultats.</p>
+    </div>
+    <div class="module-heading__actions">
+      @if (selected) {
+        <span class="current-exam"><i class="bi bi-journal-bookmark"></i> {{ selected.libelle }} <span class="status-pill" [attr.data-tone]="statusTone(selected.statut)">{{ statusLabel(selected.statut) }}</span></span>
+      }
+      <button class="refresh-button" type="button" (click)="loadAll()" [disabled]="isLoading"><i class="bi bi-arrow-clockwise"></i> Actualiser</button>
+    </div>
+  </header>
+
+  @if (errorMessage) {
+    <div class="feedback feedback--error" role="alert"><i class="bi bi-exclamation-circle"></i>{{ errorMessage }}</div>
+  }
+  @if (successMessage) {
+    <div class="feedback feedback--success" role="status"><i class="bi bi-check-circle"></i>{{ successMessage }}</div>
+  }
+  @if (locked && activeTab !== 'examens') {
+    <div class="module-notice module-notice--warning"><i class="bi bi-lock"></i> Les résultats sont publiés : l’examen est verrouillé.</div>
+  }
+
+  <nav class="module-tabs" aria-label="Rubriques des examens">
+    @for (tab of visibleTabs; track tab) {
+      <button type="button" [class.active]="activeTab === tab" (click)="selectTab(tab)">
+        @switch (tab) {
+          @case ('examens') { <i class="bi bi-calendar2-range"></i> Examens }
+          @case ('epreuves') { <i class="bi bi-clock-history"></i> Épreuves et surveillance }
+          @case ('candidats') { <i class="bi bi-people"></i> Candidats et salles }
+          @case ('notes') { <i class="bi bi-123"></i> Saisie des notes }
+          @case ('resultats') { <i class="bi bi-trophy"></i> Résultats }
+        }
+      </button>
+    }
+  </nav>
+
+  @if (isLoading) {
+    <section class="module-card loading-state"><span class="loading-spinner"></span> Chargement des examens…</section>
+  } @else {
+    @if (activeTab === 'examens') {
+      <div class="side-layout">
+        @if (droits.gerer) {
+          <form class="module-card data-form compact-form" (ngSubmit)="saveExam()">
+            <div class="section-heading"><div><h2>{{ examForm.id ? 'Modifier l’examen' : 'Nouvel examen' }}</h2><p>Période, niveau concerné et seuil d’admission.</p></div></div>
+            <label>Libellé<input name="x_libelle" [(ngModel)]="examForm.libelle" maxlength="180" required></label>
+            <label>Type
+              <select name="x_type" [(ngModel)]="examForm.type">
+                @for (type of references.types; track type.code) { <option [value]="type.code">{{ type.libelle }}</option> }
+              </select>
+            </label>
+            <label>Année scolaire
+              <select name="x_year" [(ngModel)]="examForm.annee_scolaire_id" required>
+                @for (year of references.annees_scolaires; track year.id) { <option [value]="year.id">{{ year.libelle }}</option> }
+              </select>
+            </label>
+            <label>Niveau
+              <select name="x_niveau" [(ngModel)]="examForm.niveau_id">
+                <option value="">Tous niveaux</option>
+                @for (niveau of references.niveaux; track niveau.id) { <option [value]="niveau.id">{{ niveau.libelle }}</option> }
+              </select>
+            </label>
+            <div class="form-grid">
+              <label>Du<input type="date" name="x_debut" [(ngModel)]="examForm.date_debut" required></label>
+              <label>Au<input type="date" name="x_fin" [(ngModel)]="examForm.date_fin" required></label>
+            </div>
+            <label>Moyenne d’admission (/20)<input type="number" step="0.25" min="0" max="20" name="x_seuil" [(ngModel)]="examForm.moyenne_admission"></label>
+            @if (examForm.id && examForm.statut !== 'publie') {
+              <label>Statut
+                <select name="x_statut" [(ngModel)]="examForm.statut">
+                  <option value="planifie">Planifié</option><option value="en_cours">En cours</option><option value="termine">Délibéré</option>
+                </select>
+              </label>
+            }
+            <label>Description<textarea name="x_desc" rows="2" [(ngModel)]="examForm.description"></textarea></label>
+            <div class="form-actions">
+              @if (examForm.id) { <button type="button" class="secondary-button" (click)="resetExam()">Annuler</button> }
+              <button type="submit" class="primary-button" [disabled]="isSaving || !examForm.libelle || !examForm.date_debut || !examForm.date_fin"><i class="bi bi-save"></i> Enregistrer</button>
+            </div>
+          </form>
+        }
+
+        <section class="module-card">
+          <div class="section-heading">
+            <div><h2>Examens</h2><p>Sélectionnez un examen pour gérer ses épreuves, candidats et résultats.</p></div>
+            <select class="year-select" name="year_filter" [(ngModel)]="yearFilter" (ngModelChange)="loadExams()">
+              <option value="">Toutes les années</option>
+              @for (year of references.annees_scolaires; track year.id) { <option [value]="year.id">{{ year.libelle }}</option> }
+            </select>
+          </div>
+          <div class="table-wrap">
+            <table class="module-table">
+              <thead><tr><th>Examen</th><th>Période</th><th>Épreuves</th><th>Candidats</th><th>Statut</th><th>Actions</th></tr></thead>
+              <tbody>
+                @for (examen of examens; track examen.id) {
+                  <tr [class.is-selected]="selected?.id === examen.id">
+                    <td><strong>{{ examen.libelle }}</strong><small>{{ examen.type_libelle }} · {{ examen.niveau || 'Tous niveaux' }}</small></td>
+                    <td>{{ examen.date_debut | date:'dd/MM/yyyy' }}<small>au {{ examen.date_fin | date:'dd/MM/yyyy' }}</small></td>
+                    <td>{{ examen.epreuves_count }}</td>
+                    <td>{{ examen.candidats_count }}</td>
+                    <td><span class="status-pill" [attr.data-tone]="statusTone(examen.statut)">{{ statusLabel(examen.statut) }}</span></td>
+                    <td class="row-actions">
+                      <button type="button" class="icon-action" title="Ouvrir" (click)="openExam(examen.id)"><i class="bi bi-box-arrow-in-right"></i></button>
+                      @if (droits.gerer && examen.statut !== 'publie') {
+                        <button type="button" class="icon-action neutral" title="Modifier" (click)="editExam(examen)"><i class="bi bi-pencil"></i></button>
+                        <button type="button" class="icon-action danger" title="Supprimer" (click)="deleteExam(examen)"><i class="bi bi-trash"></i></button>
+                      }
+                    </td>
+                  </tr>
+                } @empty {
+                  <tr><td class="empty-row" colspan="6">Aucun examen planifié.</td></tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+    }
+
+    @if (selected && activeTab === 'epreuves') {
+      <section class="module-section">
+        @if (droits.gerer && !locked) {
+          <form class="module-card data-form" (ngSubmit)="saveEpreuve()">
+            <div class="section-heading"><div><h2>{{ epreuveForm.id ? 'Modifier l’épreuve' : 'Ajouter une épreuve' }}</h2><p>Du {{ selected.date_debut | date:'dd/MM/yyyy' }} au {{ selected.date_fin | date:'dd/MM/yyyy' }}.</p></div></div>
+            <div class="form-grid form-grid--three">
+              <label>Matière
+                <select name="ep_matiere" [(ngModel)]="epreuveForm.matiere_id" required>
+                  <option value="">Sélectionner</option>
+                  @for (matiere of references.matieres; track matiere.id) { <option [value]="matiere.id">{{ matiere.libelle }}</option> }
+                </select>
+              </label>
+              <label>Date<input type="date" name="ep_date" [(ngModel)]="epreuveForm.date_epreuve" [min]="selected.date_debut" [max]="selected.date_fin" required></label>
+              <div class="form-grid">
+                <label>Début<input type="time" name="ep_debut" [(ngModel)]="epreuveForm.heure_debut" required></label>
+                <label>Fin<input type="time" name="ep_fin" [(ngModel)]="epreuveForm.heure_fin" required></label>
+              </div>
+              <label>Coefficient<input type="number" min="0.5" step="0.5" name="ep_coef" [(ngModel)]="epreuveForm.coefficient" required></label>
+              <label>Barème<input type="number" min="1" name="ep_bareme" [(ngModel)]="epreuveForm.bareme" required></label>
+            </div>
+            <div class="form-actions">
+              @if (epreuveForm.id) { <button type="button" class="secondary-button" (click)="resetEpreuve()">Annuler</button> }
+              <button type="submit" class="primary-button" [disabled]="isSaving || !epreuveForm.matiere_id || !epreuveForm.date_epreuve"><i class="bi bi-save"></i> Enregistrer l’épreuve</button>
+            </div>
+          </form>
+        }
+
+        @for (epreuve of selected.epreuves; track epreuve.id) {
+          <article class="module-card epreuve-card">
+            <div class="section-heading">
+              <div>
+                <h3>{{ epreuve.matiere }}</h3>
+                <p>{{ epreuve.date_epreuve | date:'EEEE dd MMMM yyyy' }} · {{ epreuve.heure_debut }}–{{ epreuve.heure_fin }} · coefficient {{ epreuve.coefficient }} · barème {{ epreuve.bareme }} · {{ epreuve.notes_saisies }} note(s) saisie(s)</p>
+              </div>
+              @if (droits.gerer && !locked) {
+                <div class="row-actions">
+                  <button type="button" class="icon-action neutral" title="Modifier" (click)="editEpreuve(epreuve)"><i class="bi bi-pencil"></i></button>
+                  <button type="button" class="icon-action danger" title="Supprimer" (click)="deleteEpreuve(epreuve)"><i class="bi bi-trash"></i></button>
+                </div>
+              }
+            </div>
+            <div class="chips">
+              @for (user of references.surveillants; track user.id) {
+                <label class="chip" [class.chip--on]="surveillantDraft[epreuve.id]?.includes(user.id)">
+                  <input type="checkbox" [disabled]="!droits.salles || locked" [checked]="surveillantDraft[epreuve.id]?.includes(user.id)" (change)="toggleSurveillant(epreuve.id, user.id, $any($event.target).checked)">
+                  {{ user.prenom }} {{ user.nom }}
+                </label>
+              } @empty {
+                <span class="empty-row">Aucun surveillant disponible.</span>
+              }
+            </div>
+            @if (droits.salles && !locked) {
+              <div class="form-actions"><button type="button" class="secondary-button" (click)="saveSurveillants(epreuve)" [disabled]="isSaving"><i class="bi bi-person-check"></i> Enregistrer les surveillants</button></div>
+            }
+          </article>
+        } @empty {
+          <section class="module-card empty-row">Aucune épreuve : ajoutez les matières de l’examen.</section>
+        }
+      </section>
+    }
+
+    @if (selected && activeTab === 'candidats') {
+      <section class="module-section">
+        @if (!locked) {
+          <div class="two-columns">
+            @if (droits.candidats) {
+              <section class="module-card">
+                <div class="section-heading"><div><h3>Inscrire des classes</h3><p>Les élèves inscrits pour {{ selected.annee_scolaire }} deviennent candidats avec un numéro.</p></div></div>
+                <div class="chips">
+                  @for (classe of examClasses(); track classe.id) {
+                    <label class="chip" [class.chip--on]="candidateClassIds.has(classe.id)"><input type="checkbox" [checked]="candidateClassIds.has(classe.id)" (change)="toggleClass(classe.id, $any($event.target).checked)"> {{ classe.nom }}</label>
+                  } @empty { <span class="empty-row">Aucune classe pour cette année.</span> }
+                </div>
+                <div class="form-actions"><button type="button" class="primary-button" (click)="addCandidates()" [disabled]="isSaving || !candidateClassIds.size"><i class="bi bi-person-plus"></i> Ajouter les candidats</button></div>
+              </section>
+            }
+            @if (droits.salles) {
+              <section class="module-card">
+                <div class="section-heading"><div><h3>Répartition en salles</h3><p>Capacité sélectionnée : {{ selectedRoomCapacity }} place(s) pour {{ selected.candidats.length }} candidat(s), dans l’ordre de sélection.</p></div></div>
+                <div class="chips">
+                  @for (salle of references.salles; track salle.id) {
+                    <label class="chip" [class.chip--on]="roomIds.includes(salle.id)"><input type="checkbox" [checked]="roomIds.includes(salle.id)" (change)="toggleRoom(salle.id, $any($event.target).checked)"> {{ salle.nom }} ({{ salle.capacite }})</label>
+                  } @empty { <span class="empty-row">Aucune salle enregistrée.</span> }
+                </div>
+                <div class="form-actions"><button type="button" class="primary-button" (click)="distribute()" [disabled]="isSaving || !roomIds.length || !selected.candidats.length"><i class="bi bi-door-open"></i> Répartir</button></div>
+              </section>
+            }
+          </div>
+        }
+
+        <section class="module-card">
+          <div class="section-heading">
+            <div><h2>Candidats ({{ selected.candidats.length }})</h2><p>@for (salle of selected.salles; track salle.salle) { {{ salle.salle }} : {{ salle.candidats }} · }</p></div>
+            <button type="button" class="secondary-button" (click)="printRoomLists()" [disabled]="!selected.candidats.length"><i class="bi bi-printer"></i> Listes d’émargement</button>
+          </div>
+          <div class="table-wrap">
+            <table class="module-table">
+              <thead><tr><th>N°</th><th>Candidat</th><th>Classe</th><th>Salle</th><th></th></tr></thead>
+              <tbody>
+                @for (candidat of selected.candidats; track candidat.id) {
+                  <tr>
+                    <td><strong>{{ candidat.numero }}</strong></td>
+                    <td>{{ candidat.nom }}<small>{{ candidat.matricule }}</small></td>
+                    <td>{{ candidat.classe || '—' }}</td>
+                    <td>{{ candidat.salle || '—' }}</td>
+                    <td>@if (droits.candidats && !locked) { <button type="button" class="icon-action danger" title="Retirer" (click)="removeCandidate(candidat)"><i class="bi bi-person-dash"></i></button> }</td>
+                  </tr>
+                } @empty {
+                  <tr><td class="empty-row" colspan="5">Aucun candidat inscrit.</td></tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </section>
+    }
+
+    @if (selected && activeTab === 'notes') {
+      <section class="module-card">
+        <div class="section-heading">
+          <div><h2>Saisie des notes</h2><p>Les notes respectent le barème de l’épreuve ; cochez « Absent » pour un candidat absent.</p></div>
+          <select class="year-select" name="notes_epreuve" [(ngModel)]="notesEpreuveId" (ngModelChange)="loadNotes()">
+            <option value="">Choisir une épreuve</option>
+            @for (epreuve of selected.epreuves; track epreuve.id) { <option [value]="epreuve.id">{{ epreuve.matiere }} — {{ epreuve.date_epreuve | date:'dd/MM' }}</option> }
+          </select>
+        </div>
+        @if (notesRoster) {
+          <div class="table-wrap">
+            <table class="module-table">
+              <thead><tr><th>N°</th><th>Candidat</th><th>Note / {{ notesRoster.epreuve.bareme }}</th><th>Absent</th></tr></thead>
+              <tbody>
+                @for (item of notesRoster.candidats; track item.candidat_id) {
+                  <tr>
+                    <td><strong>{{ item.numero }}</strong></td>
+                    <td>{{ item.nom }}<small>{{ item.matricule }}</small></td>
+                    <td><input class="table-input note-input" type="number" min="0" [max]="notesRoster.epreuve.bareme" step="0.25" [(ngModel)]="item.note" [disabled]="item.absent || notesRoster.epreuve.verrouille"></td>
+                    <td><input type="checkbox" [(ngModel)]="item.absent" [disabled]="notesRoster.epreuve.verrouille"></td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+          @if (!notesRoster.epreuve.verrouille) {
+            <div class="form-actions"><button type="button" class="primary-button" (click)="saveNotes()" [disabled]="isSaving"><i class="bi bi-save"></i> Enregistrer les notes</button></div>
+          }
+        }
+      </section>
+    }
+
+    @if (selected && activeTab === 'resultats') {
+      <section class="module-section">
+        <div class="summary-grid summary-grid--four">
+          <article class="summary-card"><span class="summary-card__icon summary-card__icon--green"><i class="bi bi-people"></i></span><div><small>Candidats</small><strong>{{ selected.candidats.length }}</strong></div></article>
+          <article class="summary-card"><span class="summary-card__icon summary-card__icon--gold"><i class="bi bi-trophy"></i></span><div><small>Taux de réussite</small><strong>{{ successRate === null ? '—' : successRate + ' %' }}</strong></div></article>
+          <article class="summary-card"><span class="summary-card__icon summary-card__icon--blue"><i class="bi bi-bullseye"></i></span><div><small>Seuil d’admission</small><strong>{{ selected.moyenne_admission }}/20</strong></div></article>
+          <article class="summary-card"><span class="summary-card__icon summary-card__icon--orange"><i class="bi bi-flag"></i></span><div><small>Statut</small><strong>{{ statusLabel(selected.statut) }}</strong></div></article>
+        </div>
+        <section class="module-card">
+          <div class="section-heading">
+            <div><h2>Résultats et décisions</h2><p>Moyenne pondérée sur 20, rang, décision et mention.</p></div>
+            <div class="module-heading__actions">
+              @if (droits.resultats && !locked) {
+                <button type="button" class="secondary-button" (click)="deliberate()" [disabled]="isSaving"><i class="bi bi-calculator"></i> Délibérer</button>
+                <button type="button" class="primary-button" (click)="publish()" [disabled]="isSaving || selected.statut !== 'termine'"><i class="bi bi-megaphone"></i> Publier</button>
+              }
+              <button type="button" class="secondary-button" (click)="printResults()" [disabled]="!selected.candidats.length"><i class="bi bi-printer"></i> Imprimer</button>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table class="module-table">
+              <thead><tr><th>Rang</th><th>Candidat</th><th>Classe</th><th class="numeric">Moyenne</th><th>Décision</th><th>Mention</th></tr></thead>
+              <tbody>
+                @for (item of rankedCandidates; track item.id) {
+                  <tr>
+                    <td><strong>{{ item.rang ?? '—' }}</strong></td>
+                    <td>{{ item.nom }}<small>{{ item.numero }}</small></td>
+                    <td>{{ item.classe || '—' }}</td>
+                    <td class="numeric">{{ formatNumber(item.moyenne) }}</td>
+                    <td><span class="status-pill" [attr.data-tone]="decisionTone(item.decision)">{{ decisionLabel(item.decision) }}</span></td>
+                    <td>{{ item.mention || '—' }}</td>
+                  </tr>
+                } @empty {
+                  <tr><td class="empty-row" colspan="6">Aucun candidat.</td></tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </section>
+    }
+  }
+</main>

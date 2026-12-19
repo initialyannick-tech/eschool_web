@@ -1,0 +1,91 @@
+<app-page-header [backBtn]="true" [titre]="'Journal d’activité'" [logo]="'assets/img/eschool_logo.png'"></app-page-header>
+
+<main class="module-page">
+  <header class="module-heading">
+    <div>
+      <h1>Journal d’activité</h1>
+      <p>Traçabilité des opérations sensibles : connexions, créations, modifications de notes, paiements, annulations, exports.</p>
+    </div>
+    <button class="refresh-button" type="button" (click)="loadAll()" [disabled]="isLoading">
+      <i class="bi bi-arrow-clockwise"></i> Actualiser
+    </button>
+  </header>
+
+  @if (errorMessage) {
+    <div class="feedback feedback--error" role="alert"><i class="bi bi-exclamation-circle"></i>{{ errorMessage }}</div>
+  }
+
+  <section class="module-card">
+    <form class="filters-bar" (ngSubmit)="loadLogs(1)">
+      <label>Module
+        <select name="module" [(ngModel)]="filters.module">
+          <option value="">Tous</option>
+          @for (module of references.modules; track module) { <option [value]="module">{{ module }}</option> }
+        </select>
+      </label>
+      <label>Action
+        <select name="action" [(ngModel)]="filters.action">
+          <option value="">Toutes</option>
+          @for (action of references.actions; track action) { <option [value]="action">{{ actionLabel(action) }}</option> }
+        </select>
+      </label>
+      <label>Du<input type="date" name="date_debut" [(ngModel)]="filters.date_debut"></label>
+      <label>Au<input type="date" name="date_fin" [(ngModel)]="filters.date_fin"></label>
+      <label>Recherche<input name="recherche" [(ngModel)]="filters.recherche" placeholder="Utilisateur, élément…"></label>
+      <div class="form-actions">
+        <button type="button" class="secondary-button" (click)="resetFilters()">Réinitialiser</button>
+        <button type="submit" class="primary-button"><i class="bi bi-funnel"></i> Filtrer</button>
+      </div>
+    </form>
+
+    @if (isLoading) {
+      <div class="loading-state"><span class="loading-spinner"></span> Chargement du journal…</div>
+    } @else {
+      <div class="table-wrap">
+        <table class="module-table">
+          <thead><tr><th>Date</th><th>Utilisateur</th><th>Action</th><th>Module</th><th>Description</th><th>Élément</th><th></th></tr></thead>
+          <tbody>
+            @for (log of logs; track log.id) {
+              <tr [class.is-selected]="expandedId === log.id">
+                <td><strong>{{ log.date | date:'dd/MM/yyyy' }}</strong><small>{{ log.date | date:'HH:mm:ss' }}</small></td>
+                <td>{{ log.utilisateur }}<small>{{ log.utilisateur_email || log.adresse_ip }}</small></td>
+                <td><span class="status-pill" [attr.data-tone]="actionTone(log.action)">{{ actionLabel(log.action) }}</span></td>
+                <td>{{ log.module }}</td>
+                <td>{{ log.description || '—' }}</td>
+                <td>{{ log.sujet || '—' }}</td>
+                <td>
+                  @if (hasDetails(log)) {
+                    <button type="button" class="icon-action neutral" [title]="expandedId === log.id ? 'Masquer le détail' : 'Voir le détail'" (click)="toggle(log)">
+                      <i class="bi" [class.bi-chevron-down]="expandedId !== log.id" [class.bi-chevron-up]="expandedId === log.id"></i>
+                    </button>
+                  }
+                </td>
+              </tr>
+              @if (expandedId === log.id) {
+                <tr class="details-row">
+                  <td colspan="7">
+                    <table class="changes-table">
+                      <thead><tr><th>Champ</th><th>Ancienne valeur</th><th>Nouvelle valeur</th></tr></thead>
+                      <tbody>
+                        @for (key of changedKeys(log); track key) {
+                          <tr><td>{{ key }}</td><td>{{ display(log.anciennes_valeurs?.[key]) }}</td><td><strong>{{ display(log.nouvelles_valeurs?.[key]) }}</strong></td></tr>
+                        }
+                      </tbody>
+                    </table>
+                  </td>
+                </tr>
+              }
+            } @empty {
+              <tr><td class="empty-row" colspan="7">Aucune opération ne correspond aux critères.</td></tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      <div class="pager">
+        <span>{{ meta.total }} opération(s) — page {{ meta.current_page }} / {{ meta.last_page }}</span>
+        <button type="button" class="secondary-button" [disabled]="meta.current_page <= 1" (click)="loadLogs(meta.current_page - 1)"><i class="bi bi-chevron-left"></i></button>
+        <button type="button" class="secondary-button" [disabled]="meta.current_page >= meta.last_page" (click)="loadLogs(meta.current_page + 1)"><i class="bi bi-chevron-right"></i></button>
+      </div>
+    }
+  </section>
+</main>

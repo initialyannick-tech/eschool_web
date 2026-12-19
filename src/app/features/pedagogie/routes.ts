@@ -41,6 +41,26 @@ export const PEDAGOGIE_ROUTES: Routes = [
       },
 
       {
+        path: 'inscriptions',
+        loadComponent: () => import('./views/inscriptions/inscriptions.page').then(m => m.InscriptionsPage)
+      },
+
+      {
+        path: 'discipline',
+        loadComponent: () => import('./views/discipline/discipline.page').then(m => m.DisciplinePage)
+      },
+
+      {
+        path: 'cahier-textes',
+        loadComponent: () => import('./views/cahier-textes/cahier-textes.page').then(m => m.CahierTextesPage)
+      },
+
+      {
+        path: 'examens',
+        loadComponent: () => import('./views/examens/examens.page').then(m => m.ExamensPage)
+      },
+
+      {
         path: 'suivi-scolaire',
         loadComponent: () => import('./views/suivi-scolaire/suivi-scolaire.page').then(m => m.SuiviScolairePage)
       }

@@ -9,6 +9,10 @@ export const FINANCE_ROUTES: Routes = [
       {
         path: '',
         loadComponent: () => import('./views/finance/finance.page').then(m => m.FinancePage)
+      },
+      {
+        path: 'complements',
+        loadComponent: () => import('./views/finance-complements/finance-complements.page').then(m => m.FinanceComplementsPage)
       }
     ]
   }

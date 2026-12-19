@@ -635,12 +635,16 @@ MOT DE PASSE OUBLIÉ
 ========================================================== */
 
 .forgot-password {
+  padding: 0;
+  border: 0;
+  background: transparent;
   color: var(--green-700);
 
   font-size: 10px;
   font-weight: 700;
 
   text-decoration: none;
+  cursor: pointer;
 
   transition:
     color 0.2s ease;

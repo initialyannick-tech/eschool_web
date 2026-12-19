@@ -229,29 +229,17 @@
     }
 
 
-    @if (tabSelected === 3) {
-      <div class="eleve-empty-state">
-        <i class="bi bi-calendar-x"></i>
-        <h5>Absences et retards</h5>
-        <p>L'historique des absences et des retards de l'élève sera affiché ici.</p>
-      </div>
+    @if (tabSelected === 3 && dossier.id) {
+      <app-parcours-eleve [eleveId]="dossier.id" mode="absences"></app-parcours-eleve>
     }
 
 
-    @if (tabSelected === 4) {
-      <div class="eleve-empty-state">
-        <i class="bi bi-journal-check"></i>
-        <h5>Résultats scolaires</h5>
-        <p>Les notes, examens et résultats de l'élève seront affichés ici.</p>
-      </div>
+    @if (tabSelected === 4 && dossier.id) {
+      <app-parcours-eleve [eleveId]="dossier.id" mode="resultats"></app-parcours-eleve>
     }
 
-    @if (tabSelected === 5) {
-      <div class="eleve-empty-state">
-        <i class="bi bi-folder"></i>
-        <h5>Documents</h5>
-        <p>Les documents associés au dossier de l'élève seront affichés ici.</p>
-      </div>
+    @if (tabSelected === 5 && dossier.id) {
+      <app-documents-eleve [eleve]="dossier"></app-documents-eleve>
     }
   </div>
 }

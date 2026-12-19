@@ -1,0 +1,113 @@
+@if (isLoading) {
+  <div class="loading-state"><span class="loading-spinner"></span> Chargement du parcours…</div>
+} @else if (errorMessage) {
+  <div class="feedback feedback--error"><i class="bi bi-exclamation-circle"></i>{{ errorMessage }}</div>
+} @else if (parcours) {
+  @if (mode() === 'absences') {
+    <div class="module-section">
+      @for (annee of parcours.annees; track annee.inscription_id) {
+        <div class="year-row">
+          <div class="year-row__title"><strong>{{ annee.annee_scolaire }}</strong><small>{{ annee.classe }}</small></div>
+          <div class="summary-grid summary-grid--four">
+            <article class="summary-card"><span class="summary-card__icon summary-card__icon--gold"><i class="bi bi-calendar-check"></i></span><div><small>Absences justifiées</small><strong>{{ annee.assiduite.absences_justifiees }}</strong></div></article>
+            <article class="summary-card"><span class="summary-card__icon summary-card__icon--red"><i class="bi bi-calendar-x"></i></span><div><small>Non justifiées</small><strong>{{ annee.assiduite.absences_non_justifiees }}</strong></div></article>
+            <article class="summary-card"><span class="summary-card__icon summary-card__icon--orange"><i class="bi bi-alarm"></i></span><div><small>Retards</small><strong>{{ annee.assiduite.retards }}</strong></div></article>
+            <article class="summary-card"><span class="summary-card__icon summary-card__icon--green"><i class="bi bi-hourglass"></i></span><div><small>Minutes de retard</small><strong>{{ annee.assiduite.minutes_retard }}</strong></div></article>
+          </div>
+        </div>
+      } @empty {
+        <p class="empty-row">Aucune inscription : l’assiduité sera disponible après l’inscription de l’élève.</p>
+      }
+
+      @if (parcours.suivi?.discipline?.length) {
+        <section class="module-card">
+          <div class="section-heading"><div><h3>Suivi disciplinaire</h3><p>Derniers événements enregistrés.</p></div></div>
+          <ul class="timeline">
+            @for (event of parcours.suivi.discipline; track event.id) {
+              <li [attr.data-tone]="event.sanction ? 'danger' : 'warning'">
+                <strong>{{ event.type }} — {{ event.titre }}</strong>
+                <small>{{ event.date | date:'dd/MM/yyyy' }} {{ event.sanction ? '· ' + event.sanction : '' }} · {{ event.statut === 'clos' ? 'Clos' : 'Ouvert' }}</small>
+              </li>
+            }
+          </ul>
+        </section>
+      }
+
+      <section class="module-card">
+        <div class="section-heading"><div><h3>Historique des absences et retards</h3><p>Saisis par les enseignants lors de l’appel.</p></div></div>
+        <div class="table-wrap">
+          <table class="module-table">
+            <thead><tr><th>Date</th><th>Matière</th><th>Type</th><th>Retard</th><th>Motif</th></tr></thead>
+            <tbody>
+              @for (absence of parcours.absences; track absence.id) {
+                <tr>
+                  <td>{{ absence.date | date:'dd/MM/yyyy' }}</td>
+                  <td>{{ absence.matiere || '—' }}</td>
+                  <td><span class="status-pill" [attr.data-tone]="statusTone(absence.statut)">{{ statusLabel(absence.statut) }}</span></td>
+                  <td>{{ absence.minutes_retard ? absence.minutes_retard + ' min' : '—' }}</td>
+                  <td>{{ absence.motif || '—' }}</td>
+                </tr>
+              } @empty {
+                <tr><td class="empty-row" colspan="5">Aucune absence ni aucun retard enregistré.</td></tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  } @else {
+    <div class="module-section">
+      <ul class="timeline">
+        @for (annee of parcours.annees; track annee.inscription_id) {
+          <li [attr.data-tone]="annee.decision === 'redouble' ? 'warning' : null">
+            <div class="year-head">
+              <div>
+                <strong>{{ annee.annee_scolaire }} — {{ annee.classe }}</strong>
+                <small>{{ annee.niveau || annee.cycle || '' }} {{ annee.serie ? '· ' + annee.serie : '' }} · {{ annee.type === 'reinscription' ? 'Réinscription' : 'Inscription' }} {{ annee.numero }}</small>
+              </div>
+              <div class="year-head__result">
+                <span>Moyenne <strong>{{ format(annee.moyenne) }}</strong></span>
+                <span class="status-pill" [attr.data-tone]="annee.decision === 'admis' ? 'success' : annee.decision === 'redouble' ? 'danger' : 'warning'">{{ decisionLabel(annee.decision) }}</span>
+              </div>
+            </div>
+            @if (annee.bulletins.length) {
+              <div class="periods">
+                @for (bulletin of annee.bulletins; track bulletin.id) {
+                  <span class="period"><b>{{ bulletin.periode }}</b> {{ format(bulletin.moyenne_generale) }}/20 · rang {{ bulletin.rang || '—' }} @if (bulletin.statut === 'valide') { <i class="bi bi-lock-fill" title="Bulletin validé"></i> }</span>
+                }
+              </div>
+            }
+          </li>
+        } @empty {
+          <li><strong>Aucun parcours enregistré</strong><small>Les résultats apparaîtront après l’inscription et la génération des bulletins.</small></li>
+        }
+      </ul>
+
+      @for (item of parcours.suivi?.orientations || []; track item.id) {
+        <div class="module-notice"><strong>Orientation {{ item.palier }} ({{ item.annee_scolaire }}) :</strong> {{ item.decision_finale || 'en cours' }}</div>
+      }
+
+      <section class="module-card">
+        <div class="section-heading"><div><h3>Dernières notes</h3><p>Notes saisies par les enseignants, sur le barème de l’évaluation.</p></div></div>
+        <div class="table-wrap">
+          <table class="module-table">
+            <thead><tr><th>Date</th><th>Matière</th><th>Évaluation</th><th>Période</th><th class="numeric">Note</th></tr></thead>
+            <tbody>
+              @for (note of parcours.notes; track note.id) {
+                <tr>
+                  <td>{{ note.date | date:'dd/MM/yyyy' }}</td>
+                  <td>{{ note.matiere }}</td>
+                  <td>{{ note.evaluation }}<small>{{ note.type }}</small></td>
+                  <td>{{ note.periode }}</td>
+                  <td class="numeric"><strong>{{ format(note.valeur) }}</strong> / {{ format(note.bareme) }}</td>
+                </tr>
+              } @empty {
+                <tr><td class="empty-row" colspan="5">Aucune note enregistrée.</td></tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  }
+}
