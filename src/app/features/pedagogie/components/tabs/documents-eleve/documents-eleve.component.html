@@ -1,0 +1,94 @@
+<div class="module-section">
+  @if (errorMessage) {
+    <div class="feedback feedback--error" role="alert"><i class="bi bi-exclamation-circle"></i>{{ errorMessage }}</div>
+  }
+  @if (successMessage) {
+    <div class="feedback feedback--success" role="status"><i class="bi bi-check-circle"></i>{{ successMessage }}</div>
+  }
+
+  @if (canGenerate) {
+    <section class="module-card">
+      <div class="section-heading"><div><h3>Documents générés</h3><p>Générés à partir des modèles avec les informations de l’établissement.</p></div></div>
+      <div class="generated">
+        <div class="generated__block">
+          <strong><i class="bi bi-person-vcard"></i> Carte scolaire</strong>
+          <span>Photo, classe, année, matricule et QR code.</span>
+          <div class="inline-form">
+            <button type="button" class="primary-button" (click)="printCard()" [disabled]="isSaving"><i class="bi bi-printer"></i> Générer la carte</button>
+            @if (canChangePhoto) {
+              <label class="secondary-button file-button"><i class="bi bi-camera"></i> Photo<input type="file" accept=".jpg,.jpeg,.png,.webp" (change)="changePhoto($event)"></label>
+            }
+          </div>
+        </div>
+        <div class="generated__block data-form">
+          <strong><i class="bi bi-file-earmark-text"></i> Attestations et certificats</strong>
+          <select name="attestation_type" [(ngModel)]="attestationType">
+            @for (type of documentsScolaires.types; track type.value) { <option [value]="type.value">{{ type.label }}</option> }
+          </select>
+          @if (attestationType === 'radiation') {
+            <div class="inline-form">
+              <input type="date" name="radiation_date" [(ngModel)]="radiation.date">
+              <input name="radiation_motif" [(ngModel)]="radiation.motif" placeholder="Motif (départ, transfert…)">
+            </div>
+          }
+          <button type="button" class="secondary-button" (click)="printAttestation()" [disabled]="isSaving"><i class="bi bi-printer"></i> Générer le document</button>
+        </div>
+      </div>
+    </section>
+  }
+
+  @if (canManage) {
+    <form class="module-card data-form" (ngSubmit)="upload(fileInput)">
+      <div class="section-heading"><div><h3>Importer un document</h3><p>PDF, image, Word ou Excel — 10 Mo maximum.</p></div></div>
+      <div class="form-grid form-grid--three">
+        <label>Catégorie
+          <select name="doc_categorie" [(ngModel)]="form.categorie">
+            @for (categorie of categories; track categorie.code) { <option [value]="categorie.code">{{ categorie.libelle }}</option> }
+          </select>
+        </label>
+        <label>Libellé<input name="doc_libelle" [(ngModel)]="form.libelle" maxlength="180" required></label>
+        <label>Fichier<input #fileInput type="file" accept=".pdf,.jpg,.jpeg,.png,.webp,.doc,.docx,.xls,.xlsx" (change)="setFile($event)"></label>
+      </div>
+      <div class="form-actions">
+        <button type="submit" class="primary-button" [disabled]="isSaving || !file || !form.libelle"><i class="bi bi-upload"></i> Ajouter au dossier</button>
+      </div>
+    </form>
+  }
+
+  <section class="module-card">
+    <div class="section-heading">
+      <div><h3>Documents du dossier</h3><p>{{ visibleDocuments.length }} document(s) affiché(s).</p></div>
+      <label class="check-row"><input type="checkbox" [(ngModel)]="showArchived"> Afficher les documents archivés</label>
+    </div>
+    @if (isLoading) {
+      <div class="loading-state"><span class="loading-spinner"></span> Chargement des documents…</div>
+    } @else {
+      <div class="table-wrap">
+        <table class="module-table">
+          <thead><tr><th>Document</th><th>Catégorie</th><th>Ajouté le</th><th>Taille</th><th>Actions</th></tr></thead>
+          <tbody>
+            @for (document of visibleDocuments; track document.id) {
+              <tr>
+                <td><strong>{{ document.libelle }}</strong><small>{{ document.fichier_nom }} @if (document.archive) { · archivé }</small></td>
+                <td>{{ document.categorie_libelle }}</td>
+                <td>{{ document.date | date:'dd/MM/yyyy' }}<small>{{ document.depose_par || '' }}</small></td>
+                <td>{{ formatSize(document.taille) }}</td>
+                <td class="row-actions">
+                  <button type="button" class="icon-action" title="Télécharger" (click)="download(document)"><i class="bi bi-download"></i></button>
+                  @if (canManage) {
+                    <button type="button" class="icon-action neutral" [title]="document.archive ? 'Restaurer' : 'Archiver'" (click)="toggleArchive(document)"><i class="bi" [class.bi-archive]="!document.archive" [class.bi-box-arrow-up]="document.archive"></i></button>
+                  }
+                  @if (canDelete) {
+                    <button type="button" class="icon-action danger" title="Supprimer" (click)="remove(document)"><i class="bi bi-trash"></i></button>
+                  }
+                </td>
+              </tr>
+            } @empty {
+              <tr><td class="empty-row" colspan="5">Aucun document dans ce dossier.</td></tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  </section>
+</div>

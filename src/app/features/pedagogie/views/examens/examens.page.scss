@@ -1,0 +1,40 @@
+@use '../../../../shared/styles/module-page';
+
+.current-exam {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 11px;
+  border: 1px solid var(--module-border);
+  border-radius: 9px;
+  background: #fff;
+  font-size: 12px;
+  font-weight: 700;
+}
+.current-exam i { color: var(--module-green); }
+.year-select {
+  min-height: 38px;
+  padding: 8px 10px;
+  border: 1px solid #dce5e1;
+  border-radius: 9px;
+  background: #fff;
+  font: inherit;
+  font-size: 12px;
+}
+.epreuve-card { display: grid; gap: 12px; }
+.epreuve-card .section-heading { margin-bottom: 0; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 10px;
+  border: 1px solid var(--module-border);
+  border-radius: 999px;
+  background: #fff;
+  color: #35454e;
+  font-size: 12px;
+  cursor: pointer;
+}
+.chip--on { border-color: #8dbca6; background: var(--module-green-light); color: var(--module-green); font-weight: 700; }
+.note-input { max-width: 110px; }

@@ -1,0 +1,410 @@
+<app-page-header [backBtn]="true" [titre]="'Inscriptions'" [logo]="'assets/img/eschool_logo.png'"></app-page-header>
+
+<main class="module-page">
+  <header class="module-heading">
+    <div>
+      <h1>Inscriptions et réinscriptions</h1>
+      <p>Préinscription, dépôt et vérification du dossier, validation, affectation en classe, facturation et confirmation.</p>
+    </div>
+    <button class="refresh-button" type="button" (click)="loadAll()" [disabled]="isLoading">
+      <i class="bi bi-arrow-clockwise"></i> Actualiser
+    </button>
+  </header>
+
+  @if (errorMessage) {
+    <div class="feedback feedback--error" role="alert"><i class="bi bi-exclamation-circle"></i>{{ errorMessage }}</div>
+  }
+  @if (successMessage) {
+    <div class="feedback feedback--success" role="status"><i class="bi bi-check-circle"></i>{{ successMessage }}</div>
+  }
+
+  <nav class="module-tabs" aria-label="Rubriques des inscriptions">
+    @for (tab of visibleTabs; track tab) {
+      <button type="button" [class.active]="activeTab === tab" (click)="selectTab(tab)">
+        @switch (tab) {
+          @case ('dossiers') { <i class="bi bi-folder2-open"></i> Dossiers de préinscription }
+          @case ('nouvelle') { <i class="bi bi-person-plus"></i> Nouvelle préinscription }
+          @case ('reinscriptions') { <i class="bi bi-arrow-repeat"></i> Réinscriptions }
+          @case ('cartes') { <i class="bi bi-person-vcard"></i> Cartes scolaires }
+        }
+      </button>
+    }
+  </nav>
+
+  @if (isLoading) {
+    <section class="module-card loading-state"><span class="loading-spinner"></span> Chargement des inscriptions…</section>
+  } @else {
+
+    <!-- ============================================================ DOSSIERS -->
+    @if (activeTab === 'dossiers') {
+      <section class="module-section">
+        <div class="pipeline">
+          @for (step of statusSteps; track step.value) {
+            <button type="button" class="pipeline__step" [class.pipeline__step--active]="filters.statut === step.value" (click)="filterStatus(step.value)">
+              <i class="bi" [ngClass]="step.icon"></i>
+              <strong>{{ compteurs[step.value] || 0 }}</strong>
+              <span>{{ step.label }}</span>
+            </button>
+          }
+        </div>
+
+        <div class="side-layout side-layout--wide">
+          <section class="module-card">
+            <form class="filters-bar" (ngSubmit)="loadDossiers(1)">
+              <label>Année scolaire
+                <select name="filter_year" [(ngModel)]="filters.annee_scolaire_id" (ngModelChange)="loadDossiers(1)">
+                  <option value="">Toutes</option>
+                  @for (year of references.annees_scolaires; track year.id) { <option [value]="year.id">{{ year.libelle }}</option> }
+                </select>
+              </label>
+              <label>Recherche<input name="filter_search" [(ngModel)]="filters.recherche" placeholder="Nom, matricule, n° dossier"></label>
+              <button type="submit" class="secondary-button"><i class="bi bi-search"></i> Rechercher</button>
+            </form>
+
+            <div class="table-wrap">
+              <table class="module-table">
+                <thead><tr><th>Dossier</th><th>Élève</th><th>Classe souhaitée</th><th>Statut</th></tr></thead>
+                <tbody>
+                  @for (dossier of dossiers; track dossier.id) {
+                    <tr class="clickable" [class.is-selected]="selected?.id === dossier.id" (click)="select(dossier)">
+                      <td><strong>{{ dossier.numero }}</strong><small>{{ dossier.date | date:'dd/MM/yyyy' }} · {{ dossier.annee_scolaire }}</small></td>
+                      <td>{{ dossier.eleve?.prenom }} {{ dossier.eleve?.nom }}<small>{{ dossier.eleve?.matricule }}</small></td>
+                      <td>{{ dossier.inscription?.classe || dossier.classe_souhaitee || dossier.niveau_souhaite || '—' }}</td>
+                      <td>
+                        <span class="status-pill" [attr.data-tone]="statusTone(dossier.statut)">{{ statusLabel(dossier.statut) }}</span>
+                        @if (dossier.inscription?.statut === 'confirmee') { <small>Inscription confirmée</small> }
+                      </td>
+                    </tr>
+                  } @empty {
+                    <tr><td class="empty-row" colspan="4">Aucun dossier pour ces critères.</td></tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+            <div class="pager">
+              <span>{{ meta.total }} dossier(s)</span>
+              <button type="button" class="secondary-button" [disabled]="meta.current_page <= 1" (click)="loadDossiers(meta.current_page - 1)"><i class="bi bi-chevron-left"></i></button>
+              <button type="button" class="secondary-button" [disabled]="meta.current_page >= meta.last_page" (click)="loadDossiers(meta.current_page + 1)"><i class="bi bi-chevron-right"></i></button>
+            </div>
+          </section>
+
+          <section class="module-card dossier-panel">
+            @if (!selected) {
+              <div class="empty-panel">
+                <i class="bi bi-hand-index"></i>
+                <strong>Sélectionnez un dossier</strong>
+                <span>Le détail, les pièces et les actions du dossier s’afficheront ici.</span>
+              </div>
+            } @else {
+              <div class="section-heading">
+                <div>
+                  <h2>{{ selected.eleve?.prenom }} {{ selected.eleve?.nom }}</h2>
+                  <p>{{ selected.numero }} · {{ selected.annee_scolaire }}</p>
+                </div>
+                <span class="status-pill" [attr.data-tone]="statusTone(selected.statut)">{{ statusLabel(selected.statut) }}</span>
+              </div>
+
+              <ol class="workflow">
+                @for (step of ['preinscrite', 'dossier_depose', 'verifiee', 'validee', 'affectee']; track step; let index = $index) {
+                  <li [class.workflow__done]="['preinscrite', 'dossier_depose', 'verifiee', 'validee', 'affectee'].indexOf(selected.statut) >= index"
+                      [class.workflow__current]="selected.statut === step">
+                    {{ statusLabel(step) }}
+                  </li>
+                }
+              </ol>
+
+              <dl class="detail-list">
+                <div><dt>Matricule</dt><dd>{{ selected.eleve?.matricule || '—' }}</dd></div>
+                <div><dt>Naissance</dt><dd>{{ selected.eleve?.date_naissance | date:'dd/MM/yyyy' }} à {{ selected.eleve?.lieu_naissance }}</dd></div>
+                <div><dt>Classe souhaitée</dt><dd>{{ selected.classe_souhaitee || selected.niveau_souhaite || '—' }}</dd></div>
+                <div><dt>Établissement d’origine</dt><dd>{{ selected.etablissement_origine || '—' }}</dd></div>
+                @for (responsable of selected.responsables; track responsable.id) {
+                  <div><dt>Responsable ({{ responsable.relation }})</dt><dd>{{ responsable.nom }} · {{ responsable.telephone }}</dd></div>
+                }
+                @if (selected.inscription) {
+                  <div><dt>Inscription</dt><dd>{{ selected.inscription.numero }} · {{ selected.inscription.classe }} ({{ statusLabel(selected.inscription.statut) }})</dd></div>
+                }
+                @if (selected.facture) {
+                  <div><dt>Facture</dt><dd>{{ selected.facture.numero }} · payé {{ formatMoney(selected.facture.montant_paye) }} / {{ formatMoney(selected.facture.montant_total) }} FCFA</dd></div>
+                }
+              </dl>
+
+              @if (selected.motif_rejet) {
+                <div class="module-notice module-notice--warning"><strong>Motif du rejet :</strong> {{ selected.motif_rejet }}</div>
+              }
+
+              <h3 class="panel-title">Pièces du dossier</h3>
+              <div class="pieces">
+                @for (piece of references.pieces; track piece.code) {
+                  <label class="check-row">
+                    <input type="checkbox" [(ngModel)]="piecesDraft[piece.code]" [disabled]="!canEdit || selected.statut === 'affectee' || selected.statut === 'rejetee'">
+                    {{ piece.libelle }} @if (piece.obligatoire) { <span class="required">obligatoire</span> }
+                  </label>
+                }
+              </div>
+
+              <div class="panel-actions">
+                @if (canEdit && selected.statut !== 'affectee' && selected.statut !== 'rejetee') {
+                  <button type="button" class="secondary-button" (click)="savePieces()" [disabled]="isSaving"><i class="bi bi-save"></i> Enregistrer les pièces</button>
+                }
+                @if (canEdit && selected.statut === 'preinscrite') {
+                  <button type="button" class="primary-button" (click)="transition('deposer')" [disabled]="isSaving"><i class="bi bi-folder-check"></i> Dossier déposé</button>
+                }
+                @if (canEdit && selected.statut === 'dossier_depose') {
+                  <button type="button" class="primary-button" (click)="transition('verifier')" [disabled]="isSaving"><i class="bi bi-clipboard-check"></i> Marquer vérifié</button>
+                }
+                @if (canValidate && selected.statut === 'verifiee') {
+                  <button type="button" class="primary-button" (click)="transition('valider')" [disabled]="isSaving"><i class="bi bi-patch-check"></i> Valider</button>
+                }
+                @if (canReject && ['preinscrite', 'dossier_depose', 'verifiee', 'validee'].includes(selected.statut)) {
+                  <button type="button" class="danger-button" (click)="reject()" [disabled]="isSaving"><i class="bi bi-x-octagon"></i> Rejeter</button>
+                }
+              </div>
+
+              @if (canAssign && selected.statut === 'validee') {
+                <form class="assign-box data-form" (ngSubmit)="assign()">
+                  <h3 class="panel-title">Affectation à une classe</h3>
+                  <label>Classe
+                    <select name="assign_classe" [(ngModel)]="assignment.classe_id" required>
+                      <option value="">Sélectionner une classe</option>
+                      @for (classe of classesForYear(selected.annee_scolaire_id); track classe.id) {
+                        <option [value]="classe.id" [disabled]="classe.effectif >= classe.capacite">{{ classe.nom }} — {{ classe.effectif }}/{{ classe.capacite }} élèves</option>
+                      }
+                    </select>
+                  </label>
+                  <label>Date d’inscription<input type="date" name="assign_date" [(ngModel)]="assignment.date_inscription"></label>
+                  <label class="check-row"><input type="checkbox" name="assign_invoice" [(ngModel)]="assignment.generer_facture"> Générer la facture des frais applicables</label>
+                  <button type="submit" class="primary-button" [disabled]="isSaving || !assignment.classe_id"><i class="bi bi-door-open"></i> Affecter et créer l’inscription</button>
+                </form>
+              }
+
+              <div class="panel-actions">
+                @if (canConfirm && selected.statut === 'affectee' && selected.inscription?.statut !== 'confirmee') {
+                  <button type="button" class="primary-button" (click)="transition('confirmer')" [disabled]="isSaving"><i class="bi bi-check2-all"></i> Confirmer l’inscription</button>
+                }
+                <button type="button" class="secondary-button" (click)="printAttestation(selected, 'preinscription')"><i class="bi bi-printer"></i> Attestation de préinscription</button>
+                @if (selected.inscription) {
+                  <button type="button" class="secondary-button" (click)="printAttestation(selected, 'inscription')"><i class="bi bi-printer"></i> Attestation d’inscription</button>
+                }
+                @if (selected.eleve?.matricule) {
+                  <a class="text-button" [routerLink]="['/pedagogie/detail', selected.eleve.matricule]">Ouvrir le dossier élève <i class="bi bi-arrow-right"></i></a>
+                }
+              </div>
+            }
+          </section>
+        </div>
+      </section>
+    }
+
+    <!-- ============================================================ NOUVELLE -->
+    @if (activeTab === 'nouvelle') {
+      <form class="module-section" (ngSubmit)="createPreinscription()">
+        <section class="module-card data-form">
+          <div class="section-heading"><div><h2>Préinscription</h2><p>Année scolaire visée et classe ou niveau souhaités.</p></div></div>
+          <div class="form-grid form-grid--three">
+            <label>Année scolaire
+              <select name="pre_year" [(ngModel)]="form.annee_scolaire_id" required>
+                <option value="">Sélectionner</option>
+                @for (year of references.annees_scolaires; track year.id) { <option [value]="year.id">{{ year.libelle }}</option> }
+              </select>
+            </label>
+            <label>Classe souhaitée
+              <select name="pre_classe" [(ngModel)]="form.classe_souhaitee_id">
+                <option value="">Non précisée</option>
+                @for (classe of classesForYear(form.annee_scolaire_id); track classe.id) { <option [value]="classe.id">{{ classe.nom }}</option> }
+              </select>
+            </label>
+            <label>Niveau souhaité
+              <select name="pre_niveau" [(ngModel)]="form.niveau_souhaite_id">
+                <option value="">Non précisé</option>
+                @for (niveau of references.niveaux; track niveau.id) { <option [value]="niveau.id">{{ niveau.libelle }}</option> }
+              </select>
+            </label>
+            <label>Établissement d’origine<input name="pre_origine" [(ngModel)]="form.etablissement_origine" maxlength="180"></label>
+            <label class="span-all">Observation<textarea name="pre_obs" rows="2" [(ngModel)]="form.observation"></textarea></label>
+          </div>
+        </section>
+
+        <section class="module-card data-form">
+          <div class="section-heading">
+            <div><h2>Élève</h2><p>Un nouvel élève reçoit automatiquement un matricule unique (RG-01).</p></div>
+            <div class="segmented">
+              <button type="button" [class.active]="form.mode_eleve === 'nouveau'" (click)="form.mode_eleve = 'nouveau'">Nouvel élève</button>
+              <button type="button" [class.active]="form.mode_eleve === 'existant'" (click)="form.mode_eleve = 'existant'">Élève existant</button>
+            </div>
+          </div>
+          @if (form.mode_eleve === 'existant') {
+            <label>Élève
+              <select name="pre_eleve_id" [(ngModel)]="form.eleve_id" required>
+                <option value="">Sélectionner un élève</option>
+                @for (eleve of students; track eleve.id) { <option [value]="eleve.id">{{ eleve.matricule }} — {{ eleve.prenom }} {{ eleve.nom }}</option> }
+              </select>
+            </label>
+          } @else {
+            <div class="form-grid form-grid--three">
+              <label>Nom<input name="e_nom" [(ngModel)]="form.eleve.nom" maxlength="100" required></label>
+              <label>Prénom<input name="e_prenom" [(ngModel)]="form.eleve.prenom" maxlength="100" required></label>
+              <label>Sexe
+                <select name="e_sexe" [(ngModel)]="form.eleve.sexe" required>
+                  <option value="">Sélectionner</option><option value="masculin">Masculin</option><option value="feminin">Féminin</option>
+                </select>
+              </label>
+              <label>Date de naissance<input type="date" name="e_naissance" [(ngModel)]="form.eleve.date_naissance" required></label>
+              <label>Lieu de naissance<input name="e_lieu" [(ngModel)]="form.eleve.lieu_naissance" maxlength="150" required></label>
+              <label>Nationalité<input name="e_nat" [(ngModel)]="form.eleve.nationalite" maxlength="100"></label>
+              <label>Téléphone<input name="e_tel" [(ngModel)]="form.eleve.telephone" maxlength="30"></label>
+              <label>E-mail (crée le compte élève)<input type="email" name="e_email" [(ngModel)]="form.eleve.email"></label>
+              <label>Adresse<input name="e_adresse" [(ngModel)]="form.eleve.adresse"></label>
+              <label class="span-all">Situation particulière<textarea name="e_situation" rows="2" [(ngModel)]="form.eleve.situation_particuliere"></textarea></label>
+            </div>
+          }
+        </section>
+
+        @if (form.mode_eleve === 'nouveau') {
+          <section class="module-card data-form">
+            <div class="section-heading">
+              <div><h2>Responsable</h2><p>Un parent peut être responsable de plusieurs élèves (RG-04).</p></div>
+              <div class="segmented">
+                <button type="button" [class.active]="form.mode_parent === 'nouveau'" (click)="form.mode_parent = 'nouveau'">Nouveau</button>
+                <button type="button" [class.active]="form.mode_parent === 'existant'" (click)="form.mode_parent = 'existant'">Existant</button>
+                <button type="button" [class.active]="form.mode_parent === 'aucun'" (click)="form.mode_parent = 'aucun'">Plus tard</button>
+              </div>
+            </div>
+            @if (form.mode_parent !== 'aucun') {
+              <div class="form-grid form-grid--three">
+                @if (form.mode_parent === 'existant') {
+                  <label class="span-all">Parent / tuteur
+                    <select name="p_id" [(ngModel)]="form.parent_id" required>
+                      <option value="">Sélectionner</option>
+                      @for (parent of parents; track parent.id) { <option [value]="parent.id">{{ parent.prenom }} {{ parent.nom }} — {{ parent.telephone }}</option> }
+                    </select>
+                  </label>
+                } @else {
+                  <label>Nom<input name="p_nom" [(ngModel)]="form.parent.nom" required></label>
+                  <label>Prénom<input name="p_prenom" [(ngModel)]="form.parent.prenom" required></label>
+                  <label>Téléphone<input name="p_tel" [(ngModel)]="form.parent.telephone" maxlength="30" required></label>
+                  <label>E-mail (crée l’espace parent)<input type="email" name="p_email" [(ngModel)]="form.parent.email"></label>
+                  <label>Profession<input name="p_profession" [(ngModel)]="form.parent.profession"></label>
+                  <label>Adresse<input name="p_adresse" [(ngModel)]="form.parent.adresse"></label>
+                }
+                <label>Lien avec l’élève
+                  <select name="p_relation" [(ngModel)]="form.parent.relation">
+                    <option value="pere">Père</option><option value="mere">Mère</option><option value="tuteur">Tuteur / tutrice</option><option value="autre">Autre</option>
+                  </select>
+                </label>
+                <label class="check-row"><input type="checkbox" name="p_financier" [(ngModel)]="form.parent.responsable_financier"> Responsable financier</label>
+              </div>
+            }
+          </section>
+        }
+
+        <section class="module-card data-form">
+          <div class="section-heading"><div><h2>Pièces fournies</h2><p>Les pièces obligatoires sont contrôlées lors de la vérification du dossier.</p></div></div>
+          <div class="pieces pieces--grid">
+            @for (piece of references.pieces; track piece.code) {
+              <label class="check-row"><input type="checkbox" [name]="'piece_' + piece.code" [(ngModel)]="form.pieces[piece.code]"> {{ piece.libelle }} @if (piece.obligatoire) { <span class="required">obligatoire</span> }</label>
+            }
+          </div>
+          <div class="form-actions">
+            <button type="submit" class="primary-button" [disabled]="isSaving || !canSubmitForm"><i class="bi bi-person-plus"></i> {{ isSaving ? 'Enregistrement…' : 'Enregistrer la préinscription' }}</button>
+          </div>
+        </section>
+      </form>
+    }
+
+    <!-- ============================================================ RÉINSCRIPTIONS -->
+    @if (activeTab === 'reinscriptions') {
+      <section class="module-section">
+        <section class="module-card data-form">
+          <div class="section-heading"><div><h2>Réinscrire une classe</h2><p>Les élèves de la classe d’origine sont récupérés automatiquement avec leur décision de passage.</p></div></div>
+          <div class="form-grid form-grid--three">
+            <label>Année cible
+              <select name="re_year" [(ngModel)]="reEnroll.annee_cible_id" (ngModelChange)="reEnroll.classe_cible_id = ''; loadCandidates()">
+                <option value="">Sélectionner</option>
+                @for (year of allYears; track year.id) { @if (year.statut !== 'cloturee') { <option [value]="year.id">{{ year.libelle }}</option> } }
+              </select>
+            </label>
+            <label>Classe d’origine
+              <select name="re_source" [(ngModel)]="reEnroll.classe_source_id" (ngModelChange)="loadCandidates()">
+                <option value="">Sélectionner</option>
+                @for (classe of sourceClasses; track classe.id) { <option [value]="classe.id">{{ classe.nom }} — {{ yearLabel(classe.annee_scolaire_id) }}</option> }
+              </select>
+            </label>
+            <label>Nouvelle classe
+              <select name="re_target" [(ngModel)]="reEnroll.classe_cible_id">
+                <option value="">Sélectionner</option>
+                @for (classe of targetClasses; track classe.id) { <option [value]="classe.id">{{ classe.nom }} ({{ classe.places_disponibles ?? classe.capacite }} places)</option> }
+              </select>
+            </label>
+            <label>Date d’inscription<input type="date" name="re_date" [(ngModel)]="reEnroll.date_inscription"></label>
+            <label>Statut de l’inscription
+              <select name="re_statut" [(ngModel)]="reEnroll.statut">
+                <option value="affectee">Affectée (confirmation après paiement)</option>
+                <option value="confirmee">Confirmée</option>
+              </select>
+            </label>
+            <label class="check-row"><input type="checkbox" name="re_invoice" [(ngModel)]="reEnroll.generer_facture"> Générer les factures</label>
+          </div>
+        </section>
+
+        @if (candidates.length) {
+          <section class="module-card">
+            <div class="section-heading">
+              <div><h2>{{ candidateSource?.nom }} — {{ candidateSource?.annee_scolaire }}</h2><p>{{ selectedCandidates.size }} élève(s) sélectionné(s). Les redoublants ne sont pas présélectionnés.</p></div>
+              <button type="button" class="primary-button" (click)="submitReEnrollment()" [disabled]="isSaving || !selectedCandidates.size || !reEnroll.classe_cible_id">
+                <i class="bi bi-arrow-repeat"></i> Réinscrire la sélection
+              </button>
+            </div>
+            <div class="table-wrap">
+              <table class="module-table">
+                <thead><tr><th><input type="checkbox" aria-label="Tout sélectionner" (change)="toggleAllCandidates($any($event.target).checked)"></th><th>Élève</th><th>Moyenne</th><th>Décision</th><th>Situation</th></tr></thead>
+                <tbody>
+                  @for (item of candidates; track item.eleve_id) {
+                    <tr>
+                      <td><input type="checkbox" [disabled]="!item.eligible" [checked]="selectedCandidates.has(item.eleve_id)" (change)="toggleCandidate(item.eleve_id, $any($event.target).checked)"></td>
+                      <td><strong>{{ item.prenom }} {{ item.nom }}</strong><small>{{ item.matricule }}</small></td>
+                      <td>{{ formatNumber(item.moyenne) }}<small>{{ item.periode || '' }}</small></td>
+                      <td><span class="status-pill" [attr.data-tone]="item.decision === 'admis' ? 'success' : item.decision === 'redouble' ? 'danger' : 'warning'">{{ decisionLabel(item.decision) }}</span></td>
+                      <td>@if (item.deja_inscrit) { <span class="status-pill" data-tone="info">Déjà inscrit en {{ item.classe_cible }}</span> } @else if (!item.eligible) { <span class="status-pill" data-tone="danger">{{ item.statut_eleve }}</span> } @else { À réinscrire }</td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          </section>
+        } @else if (reEnroll.classe_source_id && reEnroll.annee_cible_id) {
+          <section class="module-card empty-row">Aucun élève actif dans cette classe.</section>
+        }
+
+        @if (reEnrollResults.length) {
+          <section class="module-card">
+            <div class="section-heading"><div><h2>Résultat de la réinscription</h2></div></div>
+            <ul class="timeline">
+              @for (result of reEnrollResults; track result.eleve_id) {
+                <li [attr.data-tone]="result.succes ? null : 'danger'">
+                  <strong>{{ result.eleve }}</strong>
+                  <small>{{ result.succes ? ('Inscription ' + result.inscription + (result.facture ? ' · facture ' + result.facture : '')) : result.erreur }}</small>
+                </li>
+              }
+            </ul>
+          </section>
+        }
+      </section>
+    }
+
+    <!-- ============================================================ CARTES -->
+    @if (activeTab === 'cartes') {
+      <section class="module-card data-form">
+        <div class="section-heading"><div><h2>Cartes scolaires d’une classe</h2><p>Une carte par élève inscrit : logo, nom de l’établissement, photo, classe, année, matricule et QR code. Format carte bancaire, impression A4.</p></div></div>
+        <div class="inline-form">
+          <select name="cards_class" [(ngModel)]="cardsClassId">
+            <option value="">Sélectionner une classe</option>
+            @for (classe of allClasses; track classe.id) { <option [value]="classe.id">{{ classe.nom }} — {{ yearLabel(classe.annee_scolaire_id) }}</option> }
+          </select>
+          <button type="button" class="primary-button" (click)="printClassCards()" [disabled]="isSaving || !cardsClassId"><i class="bi bi-printer"></i> Générer les cartes</button>
+        </div>
+        <p class="module-notice">La photo de chaque élève s’ajoute depuis son dossier (onglet Documents).</p>
+      </section>
+    }
+  }
+</main>

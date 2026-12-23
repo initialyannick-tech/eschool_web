@@ -23,6 +23,14 @@ export const ADMIN_ROUTES: Routes = [
         loadComponent: () => import('./views/detail-enseignant/detail-enseignant.page').then(m => m.DetailEnseignantPage)
       },
       {
+        path: 'journal',
+        loadComponent: () => import('./views/journal-activite/journal-activite.page').then(m => m.JournalActivitePage)
+      },
+      {
+        path: 'sauvegardes',
+        loadComponent: () => import('./views/sauvegardes/sauvegardes.page').then(m => m.SauvegardesPage)
+      },
+      {
         path: 'roles',
         loadComponent: () => import('./views/list-role/list-role.page').then(m => m.ListRolePage)
       }

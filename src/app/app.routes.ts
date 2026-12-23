@@ -6,6 +6,9 @@ import {AuthentificationPage} from './features/auth/views/authentification/authe
 import { PEDAGOGIE_ROUTES } from './features/pedagogie/routes';
 import { COMMUNICATION_ROUTES } from './features/communication/routes';
 import { FINANCE_ROUTES } from './features/finance/routes';
+import { PARAMETRE_ROUTES } from './features/parametre/routes';
+import { ORIENTATION_ROUTES } from './features/orientation/routes';
+import { REPORTING_ROUTES } from './features/reporting/routes';
 
 
 export const routes: Routes = [
@@ -20,6 +23,9 @@ export const routes: Routes = [
     ...PEDAGOGIE_ROUTES,
     ...COMMUNICATION_ROUTES,
     ...FINANCE_ROUTES,
+    ...PARAMETRE_ROUTES,
+    ...ORIENTATION_ROUTES,
+    ...REPORTING_ROUTES,
   {
       path: '**',
       redirectTo: '',

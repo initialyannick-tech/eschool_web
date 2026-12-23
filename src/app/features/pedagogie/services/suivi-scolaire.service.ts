@@ -26,6 +26,10 @@ export class SuiviScolaireService {
     return this.api.put(`${this.baseUrl}/evaluations/${id}/notes`, {notes}) as Promise<any>;
   }
 
+  validateNotes(id: number, eleveIds?: number[]) {
+    return this.api.post(`${this.baseUrl}/evaluations/${id}/notes/valider`, eleveIds ? {eleve_ids: eleveIds} : {}) as Promise<any>;
+  }
+
   attendanceRoster(scheduleId: number, date: string) {
     return this.api.get(`${this.baseUrl}/appels/eleves?emploi_du_temps_id=${scheduleId}&date=${encodeURIComponent(date)}`) as Promise<any>;
   }

@@ -60,12 +60,13 @@
           <div style="text-align: center" class="auth-panel__eyebrow">
             <span></span>ESPACE ÉTABLISSEMENT
           </div>
-          <h1>Connexion</h1>
-          <p>Accédez à votre espace de gestion scolaire</p>
+          <h1>{{ mode === 'login' ? 'Connexion' : mode === 'forgot' ? 'Mot de passe oublié' : 'Nouveau mot de passe' }}</h1>
+          <p>{{ mode === 'login' ? 'Accédez à votre espace de gestion scolaire' : mode === 'forgot' ? 'Recevez un lien de réinitialisation par e-mail' : 'Choisissez un nouveau mot de passe sécurisé' }}</p>
         </div>
         <!-- =================================================
              FORMULAIRE
         ================================================== -->
+        @if (mode === 'login') {
         <form class="auth-form" [formGroup]="loginForm" (ngSubmit)="login()">
           <!-- Email -->
           <div class="field">
@@ -97,7 +98,7 @@
               <span class="remember__box"><i class="bi bi-check"></i></span>
               <span class="remember__text">Se souvenir de moi</span>
             </label>
-            <a href="#" class="forgot-password">Mot de passe oublié ?</a>
+            <button type="button" class="forgot-password" (click)="showForgotPassword()">Mot de passe oublié ?</button>
           </div>
           <!-- =================================================
                BOUTON CONNEXION
@@ -115,6 +116,48 @@
             </button>
           }
         </form>
+        }
+        @if (mode === 'forgot') {
+          <form class="auth-form" [formGroup]="forgotForm" (ngSubmit)="requestPasswordReset()">
+            <div class="field">
+              <label class="field__label" for="forgot-email">Adresse e-mail</label>
+              <div class="field__control">
+                <div class="field__icon"><i class="bi bi-envelope"></i></div>
+                <input id="forgot-email" type="email" class="field__input" formControlName="email" placeholder="Votre adresse e-mail">
+              </div>
+            </div>
+            @if (statusMessage) { <p role="status">{{ statusMessage }}</p> }
+            @if (errorMessage) { <p role="alert">{{ errorMessage }}</p> }
+            <button class="auth-button" type="submit" [disabled]="isSubmit || forgotForm.invalid">
+              <span>{{ isSubmit ? 'Envoi en cours…' : 'Envoyer le lien' }}</span><i class="bi bi-arrow-right"></i>
+            </button>
+            <button type="button" class="forgot-password" (click)="backToLogin()">Retour à la connexion</button>
+          </form>
+        }
+        @if (mode === 'reset') {
+          <form class="auth-form" [formGroup]="resetForm" (ngSubmit)="resetPassword()">
+            <div class="field">
+              <label class="field__label" for="reset-password">Nouveau mot de passe</label>
+              <div class="field__control"><div class="field__icon"><i class="bi bi-lock"></i></div>
+                <input id="reset-password" type="password" class="field__input" formControlName="password" autocomplete="new-password">
+              </div>
+            </div>
+            <div class="field">
+              <label class="field__label" for="reset-password-confirmation">Confirmer le mot de passe</label>
+              <div class="field__control"><div class="field__icon"><i class="bi bi-lock"></i></div>
+                <input id="reset-password-confirmation" type="password" class="field__input" formControlName="password_confirmation" autocomplete="new-password">
+              </div>
+            </div>
+            @if (statusMessage) { <p role="status">{{ statusMessage }}</p> }
+            @if (errorMessage) { <p role="alert">{{ errorMessage }}</p> }
+            <button class="auth-button" type="submit" [disabled]="isSubmit || resetForm.invalid">
+              <span>{{ isSubmit ? 'Réinitialisation…' : 'Réinitialiser le mot de passe' }}</span><i class="bi bi-arrow-right"></i>
+            </button>
+            <button type="button" class="forgot-password" (click)="backToLogin()">Retour à la connexion</button>
+          </form>
+        }
+        @if (mode === 'login' && errorMessage) { <p role="alert">{{ errorMessage }}</p> }
+        @if (mode === 'login' && statusMessage) { <p role="status">{{ statusMessage }}</p> }
         <!-- =================================================
              GARANTIE DE SÉCURITÉ
         ================================================== -->

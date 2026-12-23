@@ -4,6 +4,8 @@ import {ActivatedRoute} from '@angular/router';
 import {ApiService} from '../../../../core/services/api.service';
 import {DossierEleve} from '../../models/dossier';
 import {InfoEleveComponent} from '../../components/tabs/info-eleve/info-eleve.component';
+import {ParcoursEleveComponent} from '../../components/tabs/parcours-eleve/parcours-eleve.component';
+import {DocumentsEleveComponent} from '../../components/tabs/documents-eleve/documents-eleve.component';
 import {PageHeaderComponent} from '../../../../shared/components/page-header/page-header.component';
 import {FormsModule} from '@angular/forms';
 import {AuthService} from '../../../../core/services/auth.service';
@@ -11,7 +13,7 @@ import {AuthService} from '../../../../core/services/auth.service';
 @Component({
   selector: 'app-detail-eleve',
   standalone: true,
-  imports: [CommonModule, FormsModule, InfoEleveComponent, PageHeaderComponent],
+  imports: [CommonModule, FormsModule, InfoEleveComponent, ParcoursEleveComponent, DocumentsEleveComponent, PageHeaderComponent],
   templateUrl: './detail-eleve.page.html',
   styleUrls: ['./detail-eleve.page.scss']
 })

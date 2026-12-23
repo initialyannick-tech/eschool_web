@@ -1,0 +1,15 @@
+@use '../../../../shared/styles/module-page';
+
+.stacked__track { display: flex; }
+.stacked__track .bar-list__fill { border-radius: 0; }
+.fill-cell { min-width: 140px; }
+.fill-cell small { display: block; margin-top: 4px; }
+.recovery { height: 16px; }
+.columns-chart__in.wide { width: 60%; max-width: 30px; }
+.group-title { margin: 12px 0 6px; color: var(--module-green); font-size: 11px; font-weight: 800; text-transform: uppercase; }
+.report-list { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.report-list li { display: flex; align-items: center; gap: 8px; padding: 9px 11px; border-radius: 9px; color: #35454e; font-size: 12px; font-weight: 600; cursor: pointer; }
+.report-list li:hover { background: #f5f8f6; }
+.report-list li.active { background: var(--module-green-light); color: var(--module-green); }
+.export-bar { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+.preview-meta { margin: 0 0 8px; color: var(--module-muted); font-size: 12px; }

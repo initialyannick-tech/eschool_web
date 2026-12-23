@@ -1,0 +1,7 @@
+@use '../../../../shared/styles/module-page';
+
+.details-row td { padding: 0 10px 14px !important; background: #f9fbfa; }
+.changes-table { width: 100%; border-collapse: collapse; }
+.changes-table th,
+.changes-table td { padding: 7px 9px; border: 1px solid #e3ebe7; font-size: 11px; text-align: left; word-break: break-word; }
+.changes-table th { background: #f1f5f3; color: #687a72; font-size: 10px; text-transform: uppercase; }

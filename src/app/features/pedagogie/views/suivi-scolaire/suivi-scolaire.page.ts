@@ -2,6 +2,7 @@ import {CommonModule} from '@angular/common';
 import {Component, inject, OnInit} from '@angular/core';
 import {FormsModule} from '@angular/forms';
 import {AuthService} from '../../../../core/services/auth.service';
+import {DocumentPrintService} from '../../../../core/services/document-print.service';
 import {PageHeaderComponent} from '../../../../shared/components/page-header/page-header.component';
 import {SuiviScolaireService} from '../../services/suivi-scolaire.service';
 
@@ -17,6 +18,7 @@ type SuiviTab = 'notes' | 'appels' | 'bulletins';
 export class SuiviScolairePage implements OnInit {
   private readonly service = inject(SuiviScolaireService);
   private readonly auth = inject(AuthService);
+  private readonly documentPrint = inject(DocumentPrintService);
 
   readonly permissions = new Set<string>(this.auth.getPermissions());
   teacherScope = false;
@@ -82,6 +84,18 @@ export class SuiviScolairePage implements OnInit {
 
   get canValidateBulletins(): boolean {
     return this.hasPermission('bulletin.management') || this.hasPermission('bulletin.valider');
+  }
+
+  get canValidateNotes(): boolean {
+    return this.hasPermission('note.management') || this.hasPermission('note.valider');
+  }
+
+  get canSaveNotes(): boolean {
+    return this.hasPermission('note.management') || this.hasPermission('note.saisir');
+  }
+
+  get pendingNotesCount(): number {
+    return this.students.filter(student => student.statut === 'en_attente').length;
   }
 
   get selectedEvaluation(): any {
@@ -230,6 +244,23 @@ export class SuiviScolairePage implements OnInit {
     }
   }
 
+  async validatePendingNotes(): Promise<void> {
+    if (!this.selectedEvaluationId || this.pendingNotesCount === 0) {
+      return;
+    }
+    this.clearFeedback();
+    this.saving = true;
+    try {
+      const response = await this.service.validateNotes(Number(this.selectedEvaluationId));
+      this.successMessage = response.message ?? 'Notes validées.';
+      await this.loadEvaluationRoster();
+    } catch (error) {
+      this.showError(error);
+    } finally {
+      this.saving = false;
+    }
+  }
+
   async loadAttendanceRoster(): Promise<void> {
     if (!this.selectedScheduleId || !this.attendanceDate) {
       this.students = [];
@@ -238,7 +269,10 @@ export class SuiviScolairePage implements OnInit {
     this.clearFeedback();
     try {
       const response = await this.service.attendanceRoster(Number(this.selectedScheduleId), this.attendanceDate);
-      this.students = response.data?.eleves ?? [];
+      this.students = (response.data?.eleves ?? []).map((student: any) => ({
+        ...student,
+        heure: String(student.heure ?? '').slice(0, 5)
+      }));
     } catch (error) {
       this.showError(error);
     }
@@ -256,7 +290,10 @@ export class SuiviScolairePage implements OnInit {
         eleve_id: student.eleve_id,
         statut: student.statut,
         minutes_retard: student.statut === 'retard' ? Number(student.minutes_retard || 1) : null,
-        motif: student.motif || null
+        motif: student.motif || null,
+        heure: student.statut === 'retard' ? (student.heure || null) : null,
+        justification: student.justification || null,
+        observation: student.observation || null
       }));
       const response = await this.service.saveAttendance(
         Number(this.selectedScheduleId),
@@ -318,6 +355,7 @@ export class SuiviScolairePage implements OnInit {
     try {
       const response = await this.service.updateBulletin(bulletin.id, {
         decision: bulletin.decision,
+        appreciation: bulletin.appreciation || null,
         valider: validate
       });
       Object.assign(bulletin, response.data);
@@ -327,6 +365,49 @@ export class SuiviScolairePage implements OnInit {
     } finally {
       this.saving = false;
     }
+  }
+
+  async printBulletin(bulletin: any): Promise<void> {
+    const escape = (value: unknown) => this.documentPrint.escape(value);
+    const subjects = (bulletin.donnees?.matieres ?? []).map((subject: any) => {
+      const evaluations = (subject.evaluations ?? []).map((evaluation: any) =>
+        `${escape(evaluation.libelle)} : ${escape(evaluation.valeur)}/${escape(evaluation.bareme)}`
+      ).join('<br>');
+      return `<tr><td>${escape(subject.matiere)}</td><td>${evaluations || '—'}</td><td class="num">${escape(subject.coefficient)}</td><td class="num">${escape(subject.moyenne ?? '—')}</td></tr>`;
+    }).join('');
+    const attendance = bulletin.donnees?.assiduite ?? {};
+    const studentName = `${bulletin.eleve?.prenom ?? ''} ${bulletin.eleve?.nom ?? ''}`.trim();
+    try {
+      await this.documentPrint.print(_etablissement => ({
+        titre: 'Bulletin scolaire',
+        sousTitre: `${escape(bulletin.periode)} · ${escape(bulletin.anneeScolaire?.libelle ?? '')}`,
+        reference: bulletin.eleve?.matricule,
+        signature: true,
+        corps: `
+          <section class="lead">
+            <p><strong>Élève :</strong> ${escape(studentName)} · <strong>Classe :</strong> ${escape(bulletin.classe?.nom)}</p>
+            <p><strong>Période :</strong> du ${this.documentPrint.formatDate(bulletin.date_debut)} au ${this.documentPrint.formatDate(bulletin.date_fin)}</p>
+            <p><strong>Moyenne générale :</strong> ${escape(bulletin.moyenne_generale ?? '—')} / 20 · <strong>Rang :</strong> ${escape(bulletin.rang ?? '—')}</p>
+            <p><strong>Décision :</strong> ${escape(this.decisionLabel(bulletin.decision))}</p>
+          </section>
+          <table><thead><tr><th>Matière</th><th>Évaluations</th><th class="num">Coefficient</th><th class="num">Moyenne / 20</th></tr></thead><tbody>${subjects || '<tr><td colspan="4">Aucune note validée pour cette période.</td></tr>'}</tbody></table>
+          <p><strong>Assiduité :</strong> absences justifiées ${escape(attendance.absences_justifiees ?? 0)}, absences non justifiées ${escape(attendance.absences_non_justifiees ?? 0)}, retards ${escape(attendance.retards ?? 0)}.</p>
+          <section><strong>Appréciation :</strong><p>${escape(bulletin.appreciation || '—')}</p></section>
+        `
+      }));
+    } catch (error) {
+      this.showError(error);
+    }
+  }
+
+  private decisionLabel(value?: string | null): string {
+    const labels: Record<string, string> = {
+      admis: 'Admis',
+      redouble: 'Redouble',
+      passage_conditionnel: 'Passage conditionnel',
+      a_suivre: 'À suivre'
+    };
+    return value ? labels[value] ?? value : 'À définir';
   }
 
   formatMoney(value: number | null | undefined): string {

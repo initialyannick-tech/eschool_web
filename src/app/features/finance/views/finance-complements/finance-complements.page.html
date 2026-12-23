@@ -1,0 +1,510 @@
+<app-page-header [backBtn]="true" [titre]="'Finances complémentaires'" [logo]="'assets/img/eschool_logo.png'"></app-page-header>
+
+<main class="module-page">
+  <header class="module-heading">
+    <div>
+      <h1>Situation, échéanciers, bourses et paie</h1>
+      <p>Recettes et dépenses par période, suivi des échéances, bourses, vacations et salaires.</p>
+    </div>
+    <button class="refresh-button" type="button" (click)="loadAll()" [disabled]="isLoading"><i class="bi bi-arrow-clockwise"></i> Actualiser</button>
+  </header>
+
+  @if (errorMessage) {
+    <div class="feedback feedback--error" role="alert"><i class="bi bi-exclamation-circle"></i>{{ errorMessage }}</div>
+  }
+  @if (successMessage) {
+    <div class="feedback feedback--success" role="status"><i class="bi bi-check-circle"></i>{{ successMessage }}</div>
+  }
+
+  <nav class="module-tabs" aria-label="Rubriques financières complémentaires">
+    @for (tab of visibleTabs; track tab) {
+      <button type="button" [class.active]="activeTab === tab" (click)="selectTab(tab)">
+        @switch (tab) {
+          @case ('situation') { <i class="bi bi-bank"></i> Situation financière }
+          @case ('echeanciers') { <i class="bi bi-calendar2-week"></i> Échéanciers }
+          @case ('bourses') { <i class="bi bi-award"></i> Bourses }
+          @case ('vacations') { <i class="bi bi-clock"></i> Vacations }
+          @case ('salaires') { <i class="bi bi-person-badge"></i> Salaires }
+        }
+      </button>
+    }
+  </nav>
+
+  @if (isLoading) {
+    <section class="module-card loading-state"><span class="loading-spinner"></span> Chargement des données financières…</section>
+  } @else {
+
+    <!-- ======================================================== SITUATION -->
+    @if (activeTab === 'situation') {
+      <section class="module-section">
+        <form class="filters-bar" (ngSubmit)="loadSituation()">
+          <label>Période
+            <select name="s_periode" [(ngModel)]="situationFilters.periode" (ngModelChange)="loadSituation()">
+              <option value="jour">Jour</option><option value="semaine">Semaine</option><option value="mois">Mois</option>
+              <option value="trimestre">Trimestre</option><option value="annee">Année budgétaire</option><option value="personnalisee">Personnalisée</option>
+            </select>
+          </label>
+          @if (situationFilters.periode === 'personnalisee') {
+            <label>Du<input type="date" name="s_debut" [(ngModel)]="situationFilters.date_debut"></label>
+            <label>Au<input type="date" name="s_fin" [(ngModel)]="situationFilters.date_fin"></label>
+          } @else {
+            <label>Date de référence<input type="date" name="s_date" [(ngModel)]="situationFilters.date" (change)="loadSituation()"></label>
+          }
+          <button type="submit" class="secondary-button"><i class="bi bi-funnel"></i> Appliquer</button>
+        </form>
+
+        @if (situation) {
+          <div class="summary-grid">
+            <article class="summary-card"><span class="summary-card__icon summary-card__icon--green"><i class="bi bi-arrow-down-circle"></i></span><div><small>Recettes</small><strong>{{ formatMoney(situation.total_recettes) }} FCFA</strong></div></article>
+            <article class="summary-card"><span class="summary-card__icon summary-card__icon--red"><i class="bi bi-arrow-up-circle"></i></span><div><small>Dépenses</small><strong>{{ formatMoney(situation.total_depenses) }} FCFA</strong></div></article>
+            <article class="summary-card"><span class="summary-card__icon" [class.summary-card__icon--gold]="situation.solde >= 0" [class.summary-card__icon--red]="situation.solde < 0"><i class="bi bi-wallet2"></i></span><div><small>Solde (recettes − dépenses)</small><strong>{{ formatMoney(situation.solde) }} FCFA</strong></div></article>
+          </div>
+          <p class="period-note">Du {{ situation.periode.debut | date:'dd/MM/yyyy' }} au {{ situation.periode.fin | date:'dd/MM/yyyy' }}</p>
+
+          <div class="two-columns">
+            <section class="module-card">
+              <div class="section-heading"><div><h3>Recettes</h3><p>Encaissements validés, répartis selon les frais facturés.</p></div></div>
+              <div class="bar-list">
+                @for (key of objectKeys(situation.recettes); track key) {
+                  <div class="bar-list__row"><span>{{ recetteLabels[key] }}</span><div class="bar-list__track"><div class="bar-list__fill" [style.width.%]="share(situation.recettes[key], situation.total_recettes)"></div></div><span class="bar-list__value">{{ formatMoney(situation.recettes[key]) }}</span></div>
+                }
+              </div>
+            </section>
+            <section class="module-card">
+              <div class="section-heading"><div><h3>Dépenses</h3><p>Dépenses validées, y compris salaires et vacations payés.</p></div></div>
+              <div class="bar-list">
+                @for (key of objectKeys(situation.depenses); track key) {
+                  <div class="bar-list__row"><span>{{ depenseLabels[key] }}</span><div class="bar-list__track"><div class="bar-list__fill bar-list__fill--red" [style.width.%]="share(situation.depenses[key], situation.total_depenses)"></div></div><span class="bar-list__value">{{ formatMoney(situation.depenses[key]) }}</span></div>
+                }
+              </div>
+            </section>
+          </div>
+
+          <section class="module-card">
+            <div class="section-heading"><div><h3>Évolution</h3><p>Recettes et dépenses par {{ situation.evolution.length > 31 || situationFilters.periode === 'annee' || situationFilters.periode === 'trimestre' ? 'mois' : 'jour' }}.</p></div>
+              <div class="legend"><span class="legend__in"></span> Recettes <span class="legend__out"></span> Dépenses</div>
+            </div>
+            <div class="columns-chart">
+              @for (point of situation.evolution; track point.periode) {
+                <div class="columns-chart__col" [title]="point.periode + ' : ' + formatMoney(point.recettes) + ' / ' + formatMoney(point.depenses)">
+                  <div class="columns-chart__bars">
+                    <span class="columns-chart__in" [style.height.%]="point.recettes * 100 / situationMax"></span>
+                    <span class="columns-chart__out" [style.height.%]="point.depenses * 100 / situationMax"></span>
+                  </div>
+                  <small>{{ point.periode.length > 7 ? (point.periode | date:'dd') : (point.periode + '-01' | date:'MMM') }}</small>
+                </div>
+              }
+            </div>
+          </section>
+        }
+      </section>
+    }
+
+    <!-- ======================================================== ÉCHÉANCIERS -->
+    @if (activeTab === 'echeanciers') {
+      <section class="module-section">
+        <div class="summary-grid">
+          <article class="summary-card"><span class="summary-card__icon summary-card__icon--red"><i class="bi bi-exclamation-triangle"></i></span><div><small>Échéances en retard</small><strong>{{ instalmentSummary.en_retard || 0 }}</strong></div></article>
+          <article class="summary-card"><span class="summary-card__icon summary-card__icon--orange"><i class="bi bi-hourglass-bottom"></i></span><div><small>Montant en retard</small><strong>{{ formatMoney(instalmentSummary.montant_en_retard) }} FCFA</strong></div></article>
+          <article class="summary-card"><span class="summary-card__icon summary-card__icon--gold"><i class="bi bi-calendar-event"></i></span><div><small>À encaisser sous 30 jours</small><strong>{{ formatMoney(instalmentSummary.a_venir_30_jours) }} FCFA</strong></div></article>
+        </div>
+
+        <div class="side-layout">
+          <section class="module-card">
+            <div class="section-heading"><div><h3>Factures</h3><p>Choisissez une facture pour définir son échéancier.</p></div></div>
+            <div class="search-control"><input name="inv_search" [(ngModel)]="invoiceSearch" (keyup.enter)="searchInvoices()" placeholder="N° facture, élève, matricule"><button type="button" (click)="searchInvoices()"><i class="bi bi-search"></i></button></div>
+            <ul class="pick-list">
+              @for (invoice of invoices; track invoice.id) {
+                @if (invoice.statut !== 'annulee') {
+                  <li [class.active]="schedule?.id === invoice.id" (click)="openSchedule(invoice)">
+                    <strong>{{ invoice.numero }}</strong>
+                    <span>{{ invoice.eleve?.prenom }} {{ invoice.eleve?.nom }} · {{ formatMoney(invoice.montant_total) }} FCFA</span>
+                  </li>
+                }
+              } @empty { <li class="empty-row">Aucune facture.</li> }
+            </ul>
+          </section>
+
+          <section class="module-card">
+            @if (!schedule) {
+              <div class="empty-row">Sélectionnez une facture pour afficher ou définir ses échéances.</div>
+            } @else {
+              <div class="section-heading">
+                <div><h3>Échéancier — {{ schedule.numero }}</h3><p>{{ schedule.eleve }} · total {{ formatMoney(schedule.montant_total) }} FCFA · payé {{ formatMoney(schedule.montant_paye) }} FCFA</p></div>
+              </div>
+              @if (schedule.echeances.length) {
+                <div class="table-wrap">
+                  <table class="module-table">
+                    <thead><tr><th>Échéance</th><th>Date</th><th class="numeric">Montant</th><th class="numeric">Payé</th><th class="numeric">Reste</th><th>Statut</th></tr></thead>
+                    <tbody>
+                      @for (item of schedule.echeances; track item.id) {
+                        <tr><td><strong>{{ item.libelle }}</strong></td><td>{{ item.date_echeance | date:'dd/MM/yyyy' }}</td><td class="numeric">{{ formatMoney(item.montant) }}</td><td class="numeric">{{ formatMoney(item.montant_paye) }}</td><td class="numeric">{{ formatMoney(item.reste) }}</td><td><span class="status-pill" [attr.data-tone]="instalmentTone(item.statut)">{{ instalmentLabel(item.statut) }}</span></td></tr>
+                      }
+                    </tbody>
+                  </table>
+                </div>
+              }
+              @if (canEditSchedules) {
+                <div class="data-form schedule-editor">
+                  <h4>Définir l’échéancier</h4>
+                  <div class="inline-form">
+                    <label>Nombre<input type="number" min="1" max="24" name="split_n" [(ngModel)]="splitForm.nombre"></label>
+                    <label>1re échéance<input type="date" name="split_date" [(ngModel)]="splitForm.premiere_date"></label>
+                    <label>Tous les (mois)<input type="number" min="1" max="12" name="split_int" [(ngModel)]="splitForm.intervalle_mois"></label>
+                    <button type="button" class="secondary-button" (click)="proposeSplit()"><i class="bi bi-magic"></i> Proposer</button>
+                  </div>
+                  @for (line of scheduleDraft; track $index; let index = $index) {
+                    <div class="inline-form">
+                      <input [name]="'d_lib' + index" [(ngModel)]="line.libelle" placeholder="Libellé">
+                      <input type="date" [name]="'d_date' + index" [(ngModel)]="line.date_echeance">
+                      <input type="number" min="1" [name]="'d_mt' + index" [(ngModel)]="line.montant">
+                      <button type="button" class="icon-action danger" (click)="removeDraftLine(index)"><i class="bi bi-x"></i></button>
+                    </div>
+                  }
+                  <div class="draft-footer">
+                    <button type="button" class="text-button" (click)="addDraftLine()"><i class="bi bi-plus"></i> Ajouter une échéance</button>
+                    <span [class.mismatch]="draftTotal !== schedule.montant_total">Total : {{ formatMoney(draftTotal) }} / {{ formatMoney(schedule.montant_total) }} FCFA</span>
+                    <button type="button" class="primary-button" (click)="saveSchedule()" [disabled]="isSaving || !scheduleDraft.length || draftTotal !== schedule.montant_total"><i class="bi bi-save"></i> Enregistrer</button>
+                  </div>
+                </div>
+              }
+            }
+          </section>
+        </div>
+
+        <section class="module-card">
+          <div class="section-heading">
+            <div><h3>Suivi des échéances</h3><p>Relancez les familles en retard (notification et e-mail).</p></div>
+            <div class="inline-form">
+              <select name="i_statut" [(ngModel)]="instalmentFilter.statut" (ngModelChange)="loadInstalments()">
+                <option value="">Toutes</option><option value="en_retard">En retard</option><option value="a_venir">À venir</option><option value="partiellement_payee">Partielles</option><option value="payee">Payées</option>
+              </select>
+              <input type="date" name="i_jusqua" [(ngModel)]="instalmentFilter.jusqua" (change)="loadInstalments()" title="Jusqu’au">
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table class="module-table">
+              <thead><tr><th>Échéance</th><th>Élève / responsable</th><th>Facture</th><th class="numeric">Reste</th><th>Statut</th><th></th></tr></thead>
+              <tbody>
+                @for (item of instalments; track item.id) {
+                  <tr>
+                    <td><strong>{{ item.date_echeance | date:'dd/MM/yyyy' }}</strong><small>{{ item.libelle }}</small></td>
+                    <td>{{ item.eleve }}<small>{{ item.parent || '—' }} {{ item.telephone ? '· ' + item.telephone : '' }}</small></td>
+                    <td>{{ item.facture }}<small>{{ item.annee_scolaire }}</small></td>
+                    <td class="numeric">{{ formatMoney(item.reste) }}</td>
+                    <td><span class="status-pill" [attr.data-tone]="instalmentTone(item.statut)">{{ instalmentLabel(item.statut) }}</span>@if (item.derniere_relance_le) { <small>Relancé le {{ item.derniere_relance_le }}</small> }</td>
+                    <td>@if (canEditSchedules && item.reste > 0) { <button type="button" class="icon-action" title="Relancer" (click)="remind(item)"><i class="bi bi-bell"></i></button> }</td>
+                  </tr>
+                } @empty { <tr><td class="empty-row" colspan="6">Aucune échéance pour ce filtre.</td></tr> }
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </section>
+    }
+
+    <!-- ======================================================== BOURSES -->
+    @if (activeTab === 'bourses') {
+      <section class="module-section">
+        <div class="side-layout">
+          @if (scholarshipRefs.droits.gerer) {
+            <form class="module-card data-form compact-form" (ngSubmit)="saveScholarship()">
+              <div class="section-heading"><div><h3>{{ scholarshipForm.id ? 'Modifier la bourse' : 'Nouvelle bourse' }}</h3><p>Définissez l’avantage et les critères d’éligibilité.</p></div></div>
+              <label>Libellé<input name="b_libelle" [(ngModel)]="scholarshipForm.libelle" required></label>
+              <label>Année scolaire
+                <select name="b_year" [(ngModel)]="scholarshipForm.annee_scolaire_id">
+                  @for (year of scholarshipRefs.annees_scolaires; track year.id) { <option [value]="year.id">{{ year.libelle }}</option> }
+                </select>
+              </label>
+              <div class="form-grid">
+                <label>Avantage
+                  <select name="b_type" [(ngModel)]="scholarshipForm.type_avantage"><option value="montant">Montant (FCFA)</option><option value="pourcentage">Pourcentage des frais</option></select>
+                </label>
+                <label>Valeur<input type="number" min="1" name="b_valeur" [(ngModel)]="scholarshipForm.valeur" required></label>
+                <label>Places<input type="number" min="1" name="b_places" [(ngModel)]="scholarshipForm.nombre_places" placeholder="Illimité"></label>
+                <label>Moyenne minimale<input type="number" min="0" max="20" step="0.25" name="b_moy" [(ngModel)]="scholarshipForm.moyenne_min"></label>
+              </div>
+              <label>Sexe
+                <select name="b_sexe" [(ngModel)]="scholarshipForm.sexe"><option value="">Indifférent</option><option value="feminin">Filles</option><option value="masculin">Garçons</option></select>
+              </label>
+              <div class="criteria">
+                <span>Niveaux</span>
+                <div class="chips">
+                  @for (niveau of scholarshipRefs.niveaux; track niveau.id) {
+                    <label class="chip" [class.chip--on]="scholarshipForm.niveau_ids.includes(niveau.id)"><input type="checkbox" [checked]="scholarshipForm.niveau_ids.includes(niveau.id)" (change)="toggleCriteria('niveau_ids', niveau.id, $any($event.target).checked)"> {{ niveau.libelle }}</label>
+                  } @empty { <small>Aucun niveau défini (Paramètres).</small> }
+                </div>
+              </div>
+              <label>Critères sociaux<textarea name="b_social" rows="2" [(ngModel)]="scholarshipForm.criteres_sociaux"></textarea></label>
+              <label>Autres critères de l’établissement<textarea name="b_autres" rows="2" [(ngModel)]="scholarshipForm.autres"></textarea></label>
+              @if (scholarshipForm.id) {
+                <label>Statut<select name="b_statut" [(ngModel)]="scholarshipForm.statut"><option value="ouverte">Ouverte</option><option value="cloturee">Clôturée</option></select></label>
+              }
+              <div class="form-actions">
+                @if (scholarshipForm.id) { <button type="button" class="secondary-button" (click)="resetScholarship()">Annuler</button> }
+                <button type="submit" class="primary-button" [disabled]="isSaving || !scholarshipForm.libelle || !scholarshipForm.valeur"><i class="bi bi-save"></i> Enregistrer</button>
+              </div>
+            </form>
+          }
+
+          <section class="module-card">
+            <div class="section-heading">
+              <div><h3>Programmes de bourses</h3><p>Proposés, validés et montant engagé.</p></div>
+              <select class="inline-select" name="b_filter" [(ngModel)]="scholarshipYear" (ngModelChange)="loadScholarships()">
+                <option value="">Toutes les années</option>
+                @for (year of scholarshipRefs.annees_scolaires; track year.id) { <option [value]="year.id">{{ year.libelle }}</option> }
+              </select>
+            </div>
+            <div class="table-wrap">
+              <table class="module-table">
+                <thead><tr><th>Bourse</th><th>Avantage</th><th>Proposés</th><th>Validés</th><th class="numeric">Engagé</th><th>Statut</th><th></th></tr></thead>
+                <tbody>
+                  @for (bourse of scholarships; track bourse.id) {
+                    <tr [class.is-selected]="selectedScholarship?.id === bourse.id">
+                      <td><strong>{{ bourse.libelle }}</strong><small>{{ bourse.annee_scolaire }}{{ bourse.criteres?.moyenne_min ? ' · moyenne ≥ ' + bourse.criteres.moyenne_min : '' }}</small></td>
+                      <td>{{ advantageLabel(bourse) }}<small>{{ bourse.nombre_places ? bourse.nombre_places + ' place(s)' : 'Places illimitées' }}</small></td>
+                      <td>{{ bourse.proposes }}</td><td>{{ bourse.valides }}</td>
+                      <td class="numeric">{{ formatMoney(bourse.montant_engage) }}</td>
+                      <td><span class="status-pill" [attr.data-tone]="statusTone(bourse.statut)">{{ statusLabel(bourse.statut) }}</span></td>
+                      <td class="row-actions">
+                        <button type="button" class="icon-action" title="Bénéficiaires" (click)="openScholarship(bourse)"><i class="bi bi-people"></i></button>
+                        @if (scholarshipRefs.droits.gerer) { <button type="button" class="icon-action neutral" title="Modifier" (click)="editScholarship(bourse)"><i class="bi bi-pencil"></i></button> }
+                      </td>
+                    </tr>
+                  } @empty { <tr><td class="empty-row" colspan="7">Aucune bourse définie.</td></tr> }
+                </tbody>
+              </table>
+            </div>
+          </section>
+        </div>
+
+        @if (selectedScholarship) {
+          <section class="module-card">
+            <div class="section-heading">
+              <div><h3>{{ selectedScholarship.libelle }} — bénéficiaires</h3><p>Identifiez les éligibles, proposez-les puis validez la liste.</p></div>
+              <div class="module-heading__actions">
+                @if (scholarshipRefs.droits.eligibilite && selectedScholarship.statut === 'ouverte') {
+                  <button type="button" class="secondary-button" (click)="findEligibles()"><i class="bi bi-search"></i> Identifier les éligibles</button>
+                }
+                <button type="button" class="secondary-button" (click)="exportScholarship('excel')"><i class="bi bi-file-earmark-spreadsheet"></i> Excel</button>
+                <button type="button" class="secondary-button" (click)="exportScholarship('csv')"><i class="bi bi-filetype-csv"></i> CSV</button>
+              </div>
+            </div>
+
+            @if (eligibles.length) {
+              <div class="module-notice">{{ eligibles.length }} élève(s) éligible(s) — {{ selectedEligibles.size }} sélectionné(s).
+                <button type="button" class="primary-button" (click)="proposeEligibles()" [disabled]="isSaving || !selectedEligibles.size"><i class="bi bi-person-plus"></i> Proposer la sélection</button>
+              </div>
+              <div class="table-wrap">
+                <table class="module-table">
+                  <thead><tr><th></th><th>Élève</th><th>Classe</th><th class="numeric">Moyenne</th><th>Situation particulière</th></tr></thead>
+                  <tbody>
+                    @for (item of eligibles; track item.eleve_id) {
+                      <tr><td><input type="checkbox" [checked]="selectedEligibles.has(item.eleve_id)" (change)="toggleEligible(item.eleve_id, $any($event.target).checked)"></td><td>{{ item.nom }}<small>{{ item.matricule }}</small></td><td>{{ item.classe }}</td><td class="numeric">{{ formatNumber(item.moyenne) }}</td><td>{{ item.situation_particuliere || '—' }}</td></tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+            }
+
+            <div class="table-wrap">
+              <table class="module-table">
+                <thead><tr><th>Élève</th><th>Classe</th><th class="numeric">Moyenne</th><th>Statut</th><th class="numeric">Montant</th><th>Décision</th><th></th></tr></thead>
+                <tbody>
+                  @for (item of beneficiaries; track item.id) {
+                    <tr>
+                      <td>{{ item.nom }}<small>{{ item.matricule }}</small></td>
+                      <td>{{ item.classe || '—' }}</td>
+                      <td class="numeric">{{ formatNumber(item.moyenne_reference) }}</td>
+                      <td><span class="status-pill" [attr.data-tone]="statusTone(item.statut)">{{ statusLabel(item.statut) }}</span></td>
+                      <td class="numeric">{{ item.montant_accorde ? formatMoney(item.montant_accorde) : '—' }}</td>
+                      <td>{{ item.validateur || '—' }}<small>{{ item.valide_le || '' }} {{ item.motif ? '· ' + item.motif : '' }}</small></td>
+                      <td class="row-actions">
+                        @if (scholarshipRefs.droits.valider && item.statut === 'propose') {
+                          <button type="button" class="icon-action" title="Valider" (click)="decide(item, 'valide')"><i class="bi bi-check2"></i></button>
+                          <button type="button" class="icon-action danger" title="Rejeter" (click)="decide(item, 'rejete')"><i class="bi bi-x"></i></button>
+                        }
+                      </td>
+                    </tr>
+                  } @empty { <tr><td class="empty-row" colspan="7">Aucun bénéficiaire proposé.</td></tr> }
+                </tbody>
+              </table>
+            </div>
+          </section>
+        }
+      </section>
+    }
+
+    <!-- ======================================================== VACATIONS -->
+    @if (activeTab === 'vacations') {
+      <section class="module-section">
+        <div class="period-bar">
+          <label>Période<input type="month" name="v_periode" [(ngModel)]="periode" (change)="loadPayroll()"></label>
+          <div class="summary-grid summary-grid--four">
+            <article class="summary-card"><span class="summary-card__icon summary-card__icon--blue"><i class="bi bi-clock"></i></span><div><small>Heures</small><strong>{{ formatNumber(vacationSummary.heures) }}</strong></div></article>
+            <article class="summary-card"><span class="summary-card__icon summary-card__icon--green"><i class="bi bi-calculator"></i></span><div><small>Montant total</small><strong>{{ formatMoney(vacationSummary.montant) }}</strong></div></article>
+            <article class="summary-card"><span class="summary-card__icon summary-card__icon--orange"><i class="bi bi-hourglass-split"></i></span><div><small>Validé, à payer</small><strong>{{ formatMoney(vacationSummary.a_payer) }}</strong></div></article>
+            <article class="summary-card"><span class="summary-card__icon summary-card__icon--gold"><i class="bi bi-cash"></i></span><div><small>Payé</small><strong>{{ formatMoney(vacationSummary.paye) }}</strong></div></article>
+          </div>
+        </div>
+
+        <div class="side-layout">
+          @if (payrollRefs.droits.vacations_saisir) {
+            <form class="module-card data-form compact-form" (ngSubmit)="saveVacation()">
+              <div class="section-heading"><div><h3>{{ vacationForm.id ? 'Modifier la vacation' : 'Nouvelle vacation' }}</h3><p>Les heures peuvent être reprises du cahier de textes.</p></div></div>
+              <label>Enseignant vacataire
+                <select name="v_pers" [(ngModel)]="vacationForm.personnel_id" (ngModelChange)="loadSuggestions()" required>
+                  <option value="">Sélectionner</option>
+                  @for (personnel of payrollRefs.personnels; track personnel.id) { @if (personnel.type === 'enseignant') { <option [value]="personnel.id">{{ personnel.nom }} {{ personnel.prenom }} {{ personnel.statut ? '(' + personnel.statut + ')' : '' }}</option> } }
+                </select>
+              </label>
+              <div class="form-grid">
+                <label>Mois<input type="month" name="v_mois" [(ngModel)]="vacationForm.periode" (change)="loadSuggestions()" required></label>
+                <label>Année scolaire
+                  <select name="v_year" [(ngModel)]="vacationForm.annee_scolaire_id" required>
+                    @for (year of payrollRefs.annees_scolaires; track year.id) { <option [value]="year.id">{{ year.libelle }}</option> }
+                  </select>
+                </label>
+              </div>
+              @if (suggestions.length) {
+                <div class="suggestions">
+                  <small>Séances du cahier de textes :</small>
+                  @for (item of suggestions; track $index) {
+                    <button type="button" class="chip" (click)="applySuggestion(item)">{{ item.classe }} · {{ item.matiere }} · {{ item.heures }} h ({{ item.seances }} séances)</button>
+                  }
+                </div>
+              }
+              <div class="form-grid">
+                <label>Matière
+                  <select name="v_mat" [(ngModel)]="vacationForm.matiere_id"><option value="">—</option>@for (matiere of payrollRefs.matieres; track matiere.id) { <option [value]="matiere.id">{{ matiere.libelle }}</option> }</select>
+                </label>
+                <label>Classe
+                  <select name="v_cls" [(ngModel)]="vacationForm.classe_id"><option value="">—</option>@for (classe of payrollRefs.classes; track classe.id) { <option [value]="classe.id">{{ classe.nom }}</option> }</select>
+                </label>
+                <label>Nombre d’heures<input type="number" min="0.25" step="0.25" name="v_h" [(ngModel)]="vacationForm.nombre_heures" required></label>
+                <label>Taux horaire (FCFA)<input type="number" min="1" name="v_taux" [(ngModel)]="vacationForm.taux_horaire" required></label>
+              </div>
+              <div class="module-notice">Montant : <strong>{{ formatMoney(vacationAmount) }} FCFA</strong></div>
+              <label>Observation<textarea name="v_obs" rows="2" [(ngModel)]="vacationForm.observation"></textarea></label>
+              <div class="form-actions">
+                @if (vacationForm.id) { <button type="button" class="secondary-button" (click)="resetVacation()">Annuler</button> }
+                <button type="submit" class="primary-button" [disabled]="isSaving || !vacationForm.personnel_id || !vacationForm.nombre_heures || !vacationForm.taux_horaire"><i class="bi bi-save"></i> Enregistrer</button>
+              </div>
+            </form>
+          }
+
+          <section class="module-card">
+            <div class="section-heading"><div><h3>Vacations de {{ periode }}</h3><p>Saisie → validation → paiement (enregistré en dépense).</p></div></div>
+            <div class="table-wrap">
+              <table class="module-table">
+                <thead><tr><th>Enseignant</th><th>Matière / classe</th><th class="numeric">Heures</th><th class="numeric">Taux</th><th class="numeric">Montant</th><th>Statut</th><th></th></tr></thead>
+                <tbody>
+                  @for (vacation of vacations; track vacation.id) {
+                    <tr>
+                      <td><strong>{{ vacation.personnel }}</strong><small>{{ vacation.matricule || '' }}</small></td>
+                      <td>{{ vacation.matiere || '—' }}<small>{{ vacation.classe || '' }}</small></td>
+                      <td class="numeric">{{ formatNumber(vacation.nombre_heures) }}</td>
+                      <td class="numeric">{{ formatMoney(vacation.taux_horaire) }}</td>
+                      <td class="numeric"><strong>{{ formatMoney(vacation.montant) }}</strong></td>
+                      <td><span class="status-pill" [attr.data-tone]="statusTone(vacation.statut)">{{ statusLabel(vacation.statut) }}</span>@if (vacation.date_paiement) { <small>{{ vacation.date_paiement }}</small> }</td>
+                      <td class="row-actions">
+                        @if (vacation.statut === 'saisie' && payrollRefs.droits.vacations_saisir) {
+                          <button type="button" class="icon-action neutral" title="Modifier" (click)="editVacation(vacation)"><i class="bi bi-pencil"></i></button>
+                          <button type="button" class="icon-action danger" title="Supprimer" (click)="deleteVacation(vacation)"><i class="bi bi-trash"></i></button>
+                        }
+                        @if (vacation.statut === 'saisie' && payrollRefs.droits.vacations_valider) { <button type="button" class="icon-action" title="Valider" (click)="validateVacation(vacation)"><i class="bi bi-check2"></i></button> }
+                        @if (vacation.statut === 'validee' && payrollRefs.droits.vacations_valider) { <button type="button" class="icon-action" title="Payer" (click)="payVacation(vacation)"><i class="bi bi-cash-coin"></i></button> }
+                      </td>
+                    </tr>
+                  } @empty { <tr><td class="empty-row" colspan="7">Aucune vacation pour cette période.</td></tr> }
+                </tbody>
+              </table>
+            </div>
+          </section>
+        </div>
+      </section>
+    }
+
+    <!-- ======================================================== SALAIRES -->
+    @if (activeTab === 'salaires') {
+      <section class="module-section">
+        <div class="period-bar">
+          <label>Période<input type="month" name="s_periode2" [(ngModel)]="periode" (change)="loadPayroll()"></label>
+          <div class="summary-grid summary-grid--four">
+            <article class="summary-card"><span class="summary-card__icon summary-card__icon--blue"><i class="bi bi-people"></i></span><div><small>Masse brute</small><strong>{{ formatMoney(salarySummary.masse_brute) }}</strong></div></article>
+            <article class="summary-card"><span class="summary-card__icon summary-card__icon--red"><i class="bi bi-dash-circle"></i></span><div><small>Retenues</small><strong>{{ formatMoney(salarySummary.retenues) }}</strong></div></article>
+            <article class="summary-card"><span class="summary-card__icon summary-card__icon--green"><i class="bi bi-wallet2"></i></span><div><small>Net à payer</small><strong>{{ formatMoney(salarySummary.net) }}</strong></div></article>
+            <article class="summary-card"><span class="summary-card__icon summary-card__icon--gold"><i class="bi bi-cash"></i></span><div><small>Payé</small><strong>{{ formatMoney(salarySummary.paye) }}</strong></div></article>
+          </div>
+        </div>
+
+        <div class="side-layout">
+          @if (payrollRefs.droits.salaires_saisir) {
+            <form class="module-card data-form compact-form" (ngSubmit)="saveSalary()">
+              <div class="section-heading"><div><h3>{{ salaryForm.id ? 'Modifier la fiche' : 'Nouvelle fiche de salaire' }}</h3><p>Salaire net = base + primes − retenues.</p></div></div>
+              <label>Membre du personnel
+                <select name="sal_pers" [(ngModel)]="salaryForm.personnel_id" (ngModelChange)="prefillSalary()" [disabled]="!!salaryForm.id" required>
+                  <option value="">Sélectionner</option>
+                  @for (personnel of payrollRefs.personnels; track personnel.id) { <option [value]="personnel.id">{{ personnel.nom }} {{ personnel.prenom }} — {{ personnel.fonction }}</option> }
+                </select>
+              </label>
+              <div class="form-grid">
+                <label>Mois<input type="month" name="sal_mois" [(ngModel)]="salaryForm.periode" [disabled]="!!salaryForm.id" required></label>
+                <label>Salaire de base<input type="number" min="0" name="sal_base" [(ngModel)]="salaryForm.salaire_base" required></label>
+              </div>
+              @for (list of ['primes', 'retenues']; track list) {
+                <div class="lines">
+                  <div class="lines__head"><strong>{{ list === 'primes' ? 'Primes' : 'Retenues' }}</strong><button type="button" class="text-button" (click)="addLine($any(list))"><i class="bi bi-plus"></i> Ajouter</button></div>
+                  @for (line of salaryForm[list]; track $index; let index = $index) {
+                    <div class="inline-form">
+                      <input [name]="list + '_lib' + index" [(ngModel)]="line.libelle" placeholder="Libellé">
+                      <input type="number" min="0" [name]="list + '_mt' + index" [(ngModel)]="line.montant">
+                      <button type="button" class="icon-action danger" (click)="removeLine($any(list), index)"><i class="bi bi-x"></i></button>
+                    </div>
+                  }
+                </div>
+              }
+              <div class="module-notice">Salaire net : <strong>{{ formatMoney(salaryNet) }} FCFA</strong></div>
+              <div class="form-actions">
+                @if (salaryForm.id) { <button type="button" class="secondary-button" (click)="resetSalary()">Annuler</button> }
+                <button type="submit" class="primary-button" [disabled]="isSaving || !salaryForm.personnel_id || salaryForm.salaire_base === ''"><i class="bi bi-save"></i> Enregistrer</button>
+              </div>
+            </form>
+          }
+
+          <section class="module-card">
+            <div class="section-heading">
+              <div><h3>Fiches de salaire — {{ periode }}</h3><p>Brouillon → validation → paiement (enregistré en dépense).</p></div>
+              @if (payrollRefs.droits.salaires_saisir) {
+                <button type="button" class="secondary-button" (click)="generateSalaries()" [disabled]="isSaving"><i class="bi bi-files"></i> Préparer depuis le mois précédent</button>
+              }
+            </div>
+            <div class="table-wrap">
+              <table class="module-table">
+                <thead><tr><th>Salarié</th><th class="numeric">Base</th><th class="numeric">Primes</th><th class="numeric">Retenues</th><th class="numeric">Net</th><th>Statut</th><th></th></tr></thead>
+                <tbody>
+                  @for (fiche of salaries; track fiche.id) {
+                    <tr>
+                      <td><strong>{{ fiche.personnel }}</strong><small>{{ fiche.fonction }} · {{ fiche.statut_personnel || '—' }}</small></td>
+                      <td class="numeric">{{ formatMoney(fiche.salaire_base) }}</td>
+                      <td class="numeric">{{ formatMoney(fiche.total_primes) }}</td>
+                      <td class="numeric">{{ formatMoney(fiche.total_retenues) }}</td>
+                      <td class="numeric"><strong>{{ formatMoney(fiche.salaire_net) }}</strong></td>
+                      <td><span class="status-pill" [attr.data-tone]="statusTone(fiche.statut)">{{ statusLabel(fiche.statut) }}</span></td>
+                      <td class="row-actions">
+                        <button type="button" class="icon-action neutral" title="Bulletin de paie" (click)="printPayslip(fiche)"><i class="bi bi-printer"></i></button>
+                        @if (fiche.statut === 'brouillon' && payrollRefs.droits.salaires_saisir) { <button type="button" class="icon-action neutral" title="Modifier" (click)="editSalary(fiche)"><i class="bi bi-pencil"></i></button> }
+                        @if (fiche.statut === 'brouillon' && payrollRefs.droits.salaires_valider) { <button type="button" class="icon-action" title="Valider" (click)="validateSalary(fiche)"><i class="bi bi-check2"></i></button> }
+                        @if (fiche.statut === 'validee' && payrollRefs.droits.salaires_valider) { <button type="button" class="icon-action" title="Payer" (click)="paySalary(fiche)"><i class="bi bi-cash-coin"></i></button> }
+                      </td>
+                    </tr>
+                  } @empty { <tr><td class="empty-row" colspan="7">Aucune fiche pour cette période.</td></tr> }
+                </tbody>
+              </table>
+            </div>
+          </section>
+        </div>
+      </section>
+    }
+  }
+</main>

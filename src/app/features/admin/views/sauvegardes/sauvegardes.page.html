@@ -1,0 +1,71 @@
+<app-page-header [backBtn]="true" [titre]="'Sauvegardes'" [logo]="'assets/img/eschool_logo.png'"></app-page-header>
+
+<main class="module-page">
+  <header class="module-heading">
+    <div>
+      <h1>Sauvegardes et restauration</h1>
+      <p>Base de données et documents, contrôle d’intégrité, conservation de plusieurs sauvegardes et restauration.</p>
+    </div>
+    <button class="refresh-button" type="button" (click)="loadAll()" [disabled]="isLoading"><i class="bi bi-arrow-clockwise"></i> Actualiser</button>
+  </header>
+
+  @if (errorMessage) {
+    <div class="feedback feedback--error" role="alert"><i class="bi bi-exclamation-circle"></i>{{ errorMessage }}</div>
+  }
+  @if (successMessage) {
+    <div class="feedback feedback--success" role="status"><i class="bi bi-check-circle"></i>{{ successMessage }}</div>
+  }
+
+  <section class="module-section">
+    <div class="summary-grid">
+      <article class="summary-card"><span class="summary-card__icon summary-card__icon--green"><i class="bi bi-clock-history"></i></span><div><small>Sauvegarde automatique</small><strong>{{ configuration.automatique ? 'Chaque jour à ' + configuration.heure : 'Désactivée' }}</strong></div></article>
+      <article class="summary-card"><span class="summary-card__icon summary-card__icon--gold"><i class="bi bi-archive"></i></span><div><small>Sauvegardes conservées</small><strong>{{ configuration.conservation || '—' }} maximum</strong></div></article>
+      <article class="summary-card"><span class="summary-card__icon summary-card__icon--blue"><i class="bi bi-hdd-stack"></i></span><div><small>Sauvegardes disponibles</small><strong>{{ items.length }}</strong></div></article>
+    </div>
+
+    <form class="module-card data-form" (ngSubmit)="create()">
+      <div class="section-heading"><div><h2>Nouvelle sauvegarde</h2><p>La planification automatique nécessite le planificateur Laravel (<code>php artisan schedule:run</code> chaque minute).</p></div></div>
+      <div class="inline-form">
+        <input name="libelle" [(ngModel)]="form.libelle" maxlength="40" placeholder="Libellé (facultatif), ex. avant-cloture">
+        <label class="check-row"><input type="checkbox" name="files" [(ngModel)]="form.avec_fichiers"> Inclure les documents</label>
+        <button type="submit" class="primary-button" [disabled]="isSaving"><i class="bi bi-cloud-arrow-down"></i> {{ isSaving ? 'Sauvegarde…' : 'Sauvegarder maintenant' }}</button>
+      </div>
+    </form>
+
+    <section class="module-card">
+      <div class="section-heading"><div><h2>Sauvegardes</h2><p>De la plus récente à la plus ancienne.</p></div></div>
+      @if (isLoading) {
+        <div class="loading-state"><span class="loading-spinner"></span> Chargement…</div>
+      } @else {
+        <div class="table-wrap">
+          <table class="module-table">
+            <thead><tr><th>Sauvegarde</th><th>Date</th><th class="numeric">Taille</th><th>Contenu</th><th>Contrôle</th><th>Actions</th></tr></thead>
+            <tbody>
+              @for (item of items; track item.nom) {
+                <tr>
+                  <td><strong>{{ item.nom }}</strong><small>{{ item.driver || '' }}</small></td>
+                  <td>{{ item.date | date:'dd/MM/yyyy HH:mm' }}</td>
+                  <td class="numeric">{{ formatSize(item.taille) }}</td>
+                  <td>{{ item.tables }} tables · {{ item.lignes }} lignes<small>{{ item.fichiers }} document(s)</small></td>
+                  <td>
+                    @if (controls[item.nom]; as control) {
+                      <span class="status-pill" [attr.data-tone]="control.valide ? 'success' : 'danger'">{{ control.valide ? 'Intègre' : 'Invalide' }}</span>
+                      @for (erreur of control.erreurs; track $index) { <small>{{ erreur }}</small> }
+                    } @else { <button type="button" class="text-button" (click)="verify(item)">Contrôler</button> }
+                  </td>
+                  <td class="row-actions">
+                    <button type="button" class="icon-action" title="Télécharger" (click)="download(item)"><i class="bi bi-download"></i></button>
+                    <button type="button" class="icon-action neutral" title="Restaurer" (click)="restore(item)" [disabled]="isSaving"><i class="bi bi-arrow-counterclockwise"></i></button>
+                    <button type="button" class="icon-action danger" title="Supprimer" (click)="remove(item)"><i class="bi bi-trash"></i></button>
+                  </td>
+                </tr>
+              } @empty {
+                <tr><td class="empty-row" colspan="6">Aucune sauvegarde.</td></tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    </section>
+  </section>
+</main>

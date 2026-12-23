@@ -1,0 +1,4 @@
+@use '../../../../shared/styles/module-page';
+
+.inline-form input[name='libelle'] { flex: 1; }
+code { padding: 1px 5px; border-radius: 5px; background: #eef3f1; font-size: 11px; }
